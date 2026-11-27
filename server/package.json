@@ -5,9 +5,11 @@
   "main": "index.ts",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
+    "typecheck": "tsc --noEmit",
     "start": "node index.ts",
     "dev": "node --watch index.ts",
-    "seed": "node utils/seed.ts"
+    "db:push": "node db/schema.ts",
+    "db:seed": "node db/seed.ts"
   },
   "keywords": [
     "forms",
@@ -38,6 +40,7 @@
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
