@@ -1,13 +1,11 @@
 import pg from "pg";
 import { env, isDev } from "./env.ts";
 
-const { Pool } = pg;
-
 const SLOW_QUERY_MS = 200;
 
 const isLocalDb = /@(localhost|127\.0\.0\.1)/.test(env.databaseUrl);
 
-export const pool = new Pool({
+export const pool = new pg.Pool({
   connectionString: env.databaseUrl,
   ssl: isLocalDb ? false : { rejectUnauthorized: true },
   enableChannelBinding: !isLocalDb,
@@ -17,7 +15,7 @@ export const pool = new Pool({
 });
 
 pool.on("error", (err) => {
-  console.error(`[db] idle client error: ${err.message}`);
+  console.error("[db] unexpected error on idle client:", err);
 });
 
 export const query = async <T extends pg.QueryResultRow = pg.QueryResultRow>(
