@@ -11,6 +11,63 @@ const USERS_TABLE = `
     );
   `;
 
+/**
+ * One row per refresh token, past and present.
+ *
+ * Rotated rows are deliberately kept until they expire rather than deleted:
+ * remembering a token we already consumed is the only way to tell a stolen
+ * copy (`rotated_at IS NOT NULL`) from random garbage (no row at all). Without
+ * that distinction there is nothing to detect and no family to revoke.
+ *
+ * `family` ties every rotation of a single login together, so tripping reuse
+ * detection can kill the whole chain in one statement.
+ *
+ * `rotated_at` doubles as the grace window two browser tabs need: they share
+ * one cookie and can refresh off it simultaneously, and the loser of that race
+ * is an honest client, not an attacker. A token rotated seconds ago is
+ * therefore still accepted — see refreshGraceSeconds in config/env.ts. The
+ * window is measured from the *first* rotation and never extended, so
+ * presenting a stolen token in a loop cannot keep it alive.
+ */
+const SESSIONS_TABLE = `
+    CREATE TABLE IF NOT EXISTS sessions (
+      id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      family      uuid NOT NULL,
+      user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_hash  text NOT NULL UNIQUE,
+      expires_at  timestamptz NOT NULL,
+      rotated_at  timestamptz,
+      revoked_at  timestamptz,
+      user_agent  text,
+      ip          text,
+      created_at  timestamptz NOT NULL DEFAULT now()
+    );
+  `;
+
+/**
+ * Outstanding password-reset links.
+ *
+ * `token_hash` is the primary key, which gives the uniqueness constraint and
+ * the lookup index in one go — the only query this table serves is "find the
+ * row for this token".
+ *
+ * What is stored is sha256 of the token, never the token: these rows are a
+ * credential store, and a leaked dump would otherwise let anyone reset any
+ * account. sha256 rather than bcrypt because the token is already 32 random
+ * bytes — there is nothing to brute-force — and because the hash has to be
+ * deterministic to be looked up at all. bcrypt's per-row salt would force a
+ * full table scan.
+ */
+const PASSWORD_RESETS_TABLE = `
+    CREATE TABLE IF NOT EXISTS password_resets (
+      token_hash text PRIMARY KEY,
+      user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at timestamptz NOT NULL,
+      used_at    timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+  `;
+
 const FORMS_TABLE = `
     CREATE TABLE IF NOT EXISTS forms (
       id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -52,10 +109,28 @@ const INDEXES = `
 
     CREATE INDEX IF NOT EXISTS idx_responses_form
       ON responses (form, submitted_at DESC);
+
+    -- Revoking a family on reuse detection, and listing a user's devices.
+    CREATE INDEX IF NOT EXISTS idx_sessions_family
+      ON sessions (family);
+
+    CREATE INDEX IF NOT EXISTS idx_sessions_user
+      ON sessions (user_id, created_at DESC);
+
+    -- Sweeping rows whose refresh token has expired.
+    CREATE INDEX IF NOT EXISTS idx_sessions_expires_at
+      ON sessions (expires_at);
+
+    CREATE INDEX IF NOT EXISTS idx_password_resets_user
+      ON password_resets (user_id);
   `;
 
+// Order matters: sessions and password_resets both reference users(id), and
+// sessions.replaced_by references sessions itself, so users must exist first.
 const statements = [
   ["users", USERS_TABLE],
+  ["sessions", SESSIONS_TABLE],
+  ["password_resets", PASSWORD_RESETS_TABLE],
   ["forms", FORMS_TABLE],
   ["responses", RESPONSES_TABLE],
   ["indexes", INDEXES],
