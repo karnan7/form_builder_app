@@ -139,7 +139,8 @@ const statements = [
 export const bootstrapSchema = async () => {
   await withTransaction(async (client) => {
     for (const [label, sql] of statements) {
-      await client.query(sql);
+      // Sequential on purpose: FK dependencies + single transaction client.
+      await client.query(sql); // NOSONAR
       console.log(`[schema] ${label} ok`);
     }
   });
