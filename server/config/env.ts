@@ -24,18 +24,10 @@ export const env = Object.freeze({
   databaseUrl: process.env.DATABASE_URL || "",
   jwtSecret: process.env.JWT_SECRET || "",
 
-  // Where the client lives, used to build links we put in emails. The first
-  // entry of clientUrls is the fallback so a single-origin setup needs no
-  // extra variable.
+  // appUrl is one URL used to build links you send out, such as a password reset email: ${appUrl}/reset-password?token=...
   appUrl: process.env.APP_URL || clientUrls[0],
 
-  // Minutes, not a jwt duration string: this value is also compared against
-  // timestamps when deciding whether a rotated refresh token is still inside
-  // its grace window, and a string like "15m" cannot be used for arithmetic.
   accessTokenMinutes: Number(process.env.ACCESS_TOKEN_MINUTES) || 15,
-
-  // How long a login survives. Each rotation issues a fresh window, so this is
-  // "days of inactivity before you are signed out", not a hard session cap.
   refreshTokenDays: Number(process.env.REFRESH_TOKEN_DAYS) || 7,
 
   // Seconds during which a already-rotated refresh token is answered with its
@@ -43,7 +35,7 @@ export const env = Object.freeze({
   // where two tabs refresh off the same cookie at once.
   refreshGraceSeconds: Number(process.env.REFRESH_GRACE_SECONDS) || 15,
 
-  // Short on purpose: a reset link is a bearer credential sitting in an inbox.
+  //  This is how long a password reset link works. Anyone who has that link can change the password, and it sits in an email inbox where it could leak. So it expires quickly.
   resetTokenMinutes: Number(process.env.RESET_TOKEN_MINUTES) || 30,
 
   // True when the client is served from a different registrable domain than
