@@ -12,13 +12,30 @@ requiredEnv.forEach((key) => {
   }
 });
 
+/**
+ * Reads a numeric setting.
+ *
+ * Not `Number(process.env.X) || fallback`: that treats a deliberate 0 as
+ * missing and silently substitutes the default, which for something like
+ * REFRESH_GRACE_SECONDS=0 — a real choice, meaning strict reuse detection —
+ * means the configuration appears to take effect and does not. Non-numeric
+ * input still falls back rather than poisoning everything downstream with NaN.
+ */
+const numberFromEnv = (key: string, fallback: number): number => {
+  const raw = process.env[key];
+  if (raw === undefined || raw.trim() === "") return fallback;
+
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+
 // Hoisted out of the object literal below so appUrl can fall back to it.
 const clientUrls = process.env.CLIENT_URL?.split(",")
   .map((url) => url.trim())
   .filter(Boolean) || ["http://localhost:5173"];
 
 export const env = Object.freeze({
-  port: Number(process.env.PORT) || 8000,
+  port: numberFromEnv("PORT", 8000),
   nodeEnv: (process.env.NODE_ENV as NodeEnv) ?? "development",
   clientUrls,
   databaseUrl: process.env.DATABASE_URL || "",
@@ -27,16 +44,16 @@ export const env = Object.freeze({
   // appUrl is one URL used to build links you send out, such as a password reset email: ${appUrl}/reset-password?token=...
   appUrl: process.env.APP_URL || clientUrls[0],
 
-  accessTokenMinutes: Number(process.env.ACCESS_TOKEN_MINUTES) || 15,
-  refreshTokenDays: Number(process.env.REFRESH_TOKEN_DAYS) || 7,
+  accessTokenMinutes: numberFromEnv("ACCESS_TOKEN_MINUTES", 15),
+  refreshTokenDays: numberFromEnv("REFRESH_TOKEN_DAYS", 7),
 
   // Seconds during which a already-rotated refresh token is answered with its
   // successor instead of tripping reuse detection. Covers the honest race
   // where two tabs refresh off the same cookie at once.
-  refreshGraceSeconds: Number(process.env.REFRESH_GRACE_SECONDS) || 15,
+  refreshGraceSeconds: numberFromEnv("REFRESH_GRACE_SECONDS", 15),
 
   //  This is how long a password reset link works. Anyone who has that link can change the password, and it sits in an email inbox where it could leak. So it expires quickly.
-  resetTokenMinutes: Number(process.env.RESET_TOKEN_MINUTES) || 30,
+  resetTokenMinutes: numberFromEnv("RESET_TOKEN_MINUTES", 30),
 
   // True when the client is served from a different registrable domain than
   // this API (say app.vercel.app calling api.onrender.com). Such a cookie is
