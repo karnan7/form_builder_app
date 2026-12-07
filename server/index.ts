@@ -1,6 +1,7 @@
 import app from "./app.ts";
 import { env } from "./config/env.ts";
 import { connectDB, disconnectDB } from "./config/db.ts";
+import { startAuthSweeper } from "./modules/auth/auth.jobs.ts";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -10,6 +11,9 @@ try {
   console.error("[server] database connection failed:", err);
   process.exit(1);
 }
+
+// After connectDB, so the first pass has a pool to use.
+const stopAuthSweeper = startAuthSweeper();
 
 const server = app.listen(env.port, () => {
   console.log(`[server] listening on ${env.port} (${env.nodeEnv})`);
@@ -38,6 +42,9 @@ const shutdown = async (signal: string) => {
     process.exit(1);
   }, SHUTDOWN_TIMEOUT_MS);
   force.unref();
+
+  // Before disconnectDB, so a sweep cannot start against a closing pool
+  stopAuthSweeper();
 
   // Stop accepting new requests, let in-flight ones finish
   server.close();

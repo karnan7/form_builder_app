@@ -24,5 +24,22 @@ export const loginBody = z.object({
   password: z.string().min(1),
 });
 
+export const changePasswordBody = z
+  .object({ currentPassword: z.string().min(1), newPassword: password })
+  .refine((d) => d.currentPassword !== d.newPassword, {
+    message: "New password must be different",
+    path: ["newPassword"],
+  });
+
+export const forgotPasswordBody = z.object({ email });
+
+export const resetPasswordBody = z.object({
+  token: z.string().min(1),
+  newPassword: password,
+});
+
 export type RegisterBody = z.infer<typeof registerBody>;
 export type LoginBody = z.infer<typeof loginBody>;
+export type ChangePasswordBody = z.infer<typeof changePasswordBody>;
+export type ForgotPasswordBody = z.infer<typeof forgotPasswordBody>;
+export type ResetPasswordBody = z.infer<typeof resetPasswordBody>;

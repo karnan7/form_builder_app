@@ -35,6 +35,15 @@ export const query = async <T extends pg.QueryResultRow = pg.QueryResultRow>(
   return result;
 };
 
+export type Executor = {
+  query<T extends pg.QueryResultRow = pg.QueryResultRow>(
+    text: string,
+    params?: unknown[],
+  ): Promise<pg.QueryResult<T>>;
+};
+
+export const pooled: Executor = { query };
+
 export const withTransaction = async <T>(
   fn: (client: pg.PoolClient) => Promise<T>,
 ): Promise<T> => {

@@ -55,6 +55,11 @@ export const env = Object.freeze({
   //  This is how long a password reset link works. Anyone who has that link can change the password, and it sits in an email inbox where it could leak. So it expires quickly.
   resetTokenMinutes: numberFromEnv("RESET_TOKEN_MINUTES", 30),
 
+  // How often expired sessions and reset links are deleted. Hourly keeps the
+  // reset table near-empty, since those live 30 minutes; sessions linger up to
+  // a week either way, and an indexed delete over them costs almost nothing.
+  sweepIntervalMinutes: numberFromEnv("SWEEP_INTERVAL_MINUTES", 60),
+
   // True when the client is served from a different registrable domain than
   // this API (say app.vercel.app calling api.onrender.com). Such a cookie is
   // cross-site, so it only works as SameSite=None; Secure — which also means
