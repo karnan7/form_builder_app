@@ -81,7 +81,7 @@ export function FormsList({
     <div className={GRID_CLASS}>
       {forms.map((f: Form) => (
         <FormCard
-          key={f._id}
+          key={f.id}
           form={f}
           onDuplicate={onDuplicate}
           onRequestDelete={onDelete}

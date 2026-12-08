@@ -46,7 +46,7 @@ const FormsBrowser = ({
 
   const confirmDelete = () => {
     if (!formToDelete) return;
-    void remove(formToDelete._id);
+    void remove(formToDelete.id);
     setFormToDelete(null);
   };
 

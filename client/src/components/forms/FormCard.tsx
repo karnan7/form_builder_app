@@ -25,7 +25,7 @@ const FormCard = ({
 }: FormCardProps) => {
   const hash = (s: string) =>
     [...s].reduce((h, c) => Math.trunc(h * 31 + (c.codePointAt(0) ?? 0)), 0);
-  const strip = STRIP[Math.abs(hash(form._id)) % STRIP.length];
+  const strip = STRIP[Math.abs(hash(form.id)) % STRIP.length];
   return <div>FormCard</div>;
 };
 

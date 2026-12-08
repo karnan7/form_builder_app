@@ -27,7 +27,7 @@ import { createPortal } from "react-dom";
 import { cn } from "../lib/utils";
 
 type FormSummary = {
-  _id: string;
+  id: string;
   title: string;
 };
 type StaticAction = {
@@ -133,11 +133,11 @@ const CommandPalette = ({ open, setOpen }: CommandPaletteProps) => {
       .filter((f) => f.title.toLowerCase().includes(q))
       .slice(0, MAX_FORM_RESULTS)
       .map((f) => ({
-        id: f._id,
+        id: f.id,
         label: f.title,
         icon: FileText,
         kind: "form" as const,
-        run: () => navigate(`/builder/${f._id}`),
+        run: () => navigate(`/builder/${f.id}`),
       }));
 
     return [...matchedActions, ...matchedForms];

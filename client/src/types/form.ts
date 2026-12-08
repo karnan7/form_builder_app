@@ -6,7 +6,7 @@ export type FormFilter =
   | "archived";
 
 export type Form = {
-  _id: string;
+  id: string;
   title: string;
   description?: string;
   status: "draft" | "published";

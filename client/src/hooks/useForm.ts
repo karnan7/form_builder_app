@@ -36,7 +36,7 @@ export function useForms({
 
   const remove = useCallback(
     async (id: string) => {
-      setForms((prev) => prev.filter((f) => f._id !== id));
+      setForms((prev) => prev.filter((f) => f.id !== id));
       try {
         await formApi.remove(id);
         toast.success("Form Deleted");
@@ -62,7 +62,7 @@ export function useForms({
 
   const patch = useCallback(async (id: string, updates: FormUpdate) => {
     setForms((prev) =>
-      prev.map((f) => (f._id === id ? { ...f, ...updates } : f)),
+      prev.map((f) => (f.id === id ? { ...f, ...updates } : f)),
     );
     try {
       await formApi.update(id, updates);
