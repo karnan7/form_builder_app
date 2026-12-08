@@ -5,13 +5,16 @@ import { useNavigate } from "react-router";
 import type { Form, FormsListProps } from "../../types/form";
 import FormCard from "./FormCard";
 
-const GRID_CLASS = "grid gap-5 sm:grid-cols-2 lg:grid-cols-3";
+// Four columns past xl keeps each card narrow enough to stay portrait rather
+// than stretching into a letterbox on a wide screen.
+const GRID_CLASS =
+  "grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 
 function SkeletonGrid({ count = 6 }: Readonly<{ count?: number }>) {
   return (
     <div className={GRID_CLASS}>
       {Array.from({ length: count }, (_, i) => (
-        <Skeleton key={i} className="h-56 rounded-2xl" />
+        <Skeleton key={i} className="h-85 rounded-2xl" />
       ))}
     </div>
   );

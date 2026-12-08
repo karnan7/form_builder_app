@@ -10,9 +10,13 @@ export type Form = {
   title: string;
   description?: string;
   status: "draft" | "published";
+  /** Public URL segment: `/f/{slug}`. */
+  slug: string;
+  isFavorite: boolean;
   isArchived: boolean;
   responseCount?: number;
   views?: number;
+  updatedAt: string;
 };
 
 export type ListParams = {
@@ -21,7 +25,7 @@ export type ListParams = {
 };
 
 export type FormUpdate = Partial<
-  Pick<Form, "title" | "description" | "status" | "isArchived">
+  Pick<Form, "title" | "description" | "status" | "isFavorite" | "isArchived">
 >;
 
 export type FormStats = {

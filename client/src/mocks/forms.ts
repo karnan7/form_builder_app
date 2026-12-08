@@ -1,0 +1,202 @@
+/**
+ * Throwaway stand-in for the `/forms` API, so the dashboard renders before the
+ * server exposes those routes. Delete this file and the `USE_MOCKS` switch in
+ * `services/formApi.ts` once the real endpoints land.
+ *
+ * It keeps a mutable copy of the seed data, so favouriting, archiving,
+ * duplicating and deleting survive a refetch and the filters behave the way
+ * they will against the server.
+ */
+
+import type { Form, FormStats, FormUpdate, ListParams } from "../types/form";
+
+/** Minutes/hours/days ago as an ISO string, to exercise `timeAgo`. */
+const ago = (minutes: number) =>
+  new Date(Date.now() - minutes * 60_000).toISOString();
+
+const SEED: Form[] = [
+  {
+    id: "f_01",
+    title: "Customer Satisfaction Survey",
+    description:
+      "Quarterly NPS check-in sent to every active account. Five questions, under two minutes.",
+    status: "published",
+    slug: "customer-satisfaction-survey",
+    isFavorite: true,
+    isArchived: false,
+    responseCount: 342,
+    views: 1218,
+    updatedAt: ago(14),
+  },
+  {
+    id: "f_02",
+    title: "Product Feedback — Beta Cohort",
+    description:
+      "Open-ended feedback from the first 50 beta testers, including willingness to pay.",
+    status: "published",
+    slug: "product-feedback-beta",
+    isFavorite: false,
+    isArchived: false,
+    responseCount: 47,
+    views: 203,
+    updatedAt: ago(5 * 60),
+  },
+  {
+    id: "f_03",
+    title: "Conference Registration 2027",
+    // No description — the card should fall back to "No description yet."
+    status: "draft",
+    slug: "conference-registration-2027",
+    isFavorite: false,
+    isArchived: false,
+    updatedAt: ago(26 * 60),
+  },
+  {
+    id: "f_04",
+    title: "Job Application — Senior Frontend Engineer",
+    description:
+      "Resume upload, portfolio links, and three short screening questions.",
+    status: "published",
+    slug: "job-application-senior-frontend",
+    isFavorite: true,
+    isArchived: false,
+    responseCount: 89,
+    views: 640,
+    updatedAt: ago(3 * 24 * 60),
+  },
+  {
+    id: "f_05",
+    title: "Weekly Team Retro",
+    description: "What went well, what didn't, what we change next sprint.",
+    status: "draft",
+    slug: "weekly-team-retro",
+    isFavorite: false,
+    isArchived: false,
+    responseCount: 12,
+    views: 31,
+    updatedAt: ago(9 * 24 * 60),
+  },
+  {
+    id: "f_06",
+    title: "Event Photography Booking Request Form for Weddings and Parties",
+    description:
+      "Deliberately long title and description to check that the line clamps hold. Captures date, venue, headcount, package tier, and any special requests the client wants to flag ahead of the call.",
+    status: "published",
+    slug: "event-photography-booking",
+    isFavorite: false,
+    isArchived: false,
+    responseCount: 5,
+    views: 94,
+    updatedAt: ago(40 * 24 * 60),
+  },
+  {
+    id: "f_07",
+    title: "Office Snack Poll",
+    description: "Settled the oat milk argument. Archived after the reorder.",
+    status: "published",
+    slug: "office-snack-poll",
+    isFavorite: false,
+    isArchived: true,
+    responseCount: 61,
+    views: 72,
+    updatedAt: ago(5 * 30 * 24 * 60),
+  },
+  {
+    id: "f_08",
+    title: "Legacy Contact Form",
+    description: "Replaced by the new support widget. Kept for the archive.",
+    status: "draft",
+    slug: "legacy-contact-form",
+    isFavorite: true,
+    isArchived: true,
+    responseCount: 1_204,
+    views: 8_930,
+    updatedAt: ago(14 * 30 * 24 * 60),
+  },
+];
+
+let forms: Form[] = [...SEED];
+
+/** Fake network latency, so the loading skeleton is actually visible. */
+const delay = <T>(value: T, ms = 250): Promise<T> =>
+  new Promise((resolve) => setTimeout(() => resolve(value), ms));
+
+const matchesFilter = (form: Form, filter: ListParams["filter"]) => {
+  // Archiving is how a form leaves the working set, so every filter but
+  // "archived" hides archived forms — same rule the server uses.
+  if (filter === "archived") return form.isArchived;
+  if (form.isArchived) return false;
+
+  if (filter === "published") return form.status === "published";
+  if (filter === "draft") return form.status === "draft";
+  if (filter === "favorites") return form.isFavorite;
+  return true;
+};
+
+const matchesSearch = (form: Form, search: string) => {
+  if (!search) return true;
+  const q = search.toLowerCase();
+  return (
+    form.title.toLowerCase().includes(q) ||
+    (form.description ?? "").toLowerCase().includes(q)
+  );
+};
+
+export const mockFormApi = {
+  list: ({ search = "", filter = "all" }: ListParams = {}) =>
+    delay(
+      forms
+        .filter((f) => matchesFilter(f, filter) && matchesSearch(f, search))
+        .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    ),
+
+  stats: (): Promise<FormStats> => {
+    const active = forms.filter((f) => !f.isArchived);
+    return delay({
+      total: active.length,
+      published: active.filter((f) => f.status === "published").length,
+      draft: active.filter((f) => f.status === "draft").length,
+      // Lifetime totals span everything, archived included.
+      responses: forms.reduce((sum, f) => sum + (f.responseCount ?? 0), 0),
+      views: forms.reduce((sum, f) => sum + (f.views ?? 0), 0),
+    });
+  },
+
+  remove: (id: string) => {
+    forms = forms.filter((f) => f.id !== id);
+    return delay(undefined);
+  },
+
+  duplicate: (id: string) => {
+    const original = forms.find((f) => f.id === id);
+    if (!original) return Promise.reject(new Error("Form not found"));
+
+    const copy: Form = {
+      ...original,
+      id: `f_${crypto.randomUUID().slice(0, 8)}`,
+      title: `${original.title} (copy)`,
+      slug: `${original.slug}-copy`,
+      status: "draft",
+      isFavorite: false,
+      isArchived: false,
+      responseCount: 0,
+      views: 0,
+      updatedAt: new Date().toISOString(),
+    };
+    forms = [copy, ...forms];
+    return delay(copy);
+  },
+
+  update: (id: string, updates: FormUpdate) => {
+    const next = forms.find((f) => f.id === id);
+    if (!next) return Promise.reject(new Error("Form not found"));
+
+    const updated: Form = {
+      ...next,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    forms = forms.map((f) => (f.id === id ? updated : f));
+    return delay(updated);
+  },
+};

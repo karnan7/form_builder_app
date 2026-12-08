@@ -55,6 +55,42 @@ export function PageLoader({
   );
 }
 
+const BADGE_VARIANTS = {
+  default: "bg-surface-2 text-muted border border-default",
+  brand: "bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200",
+  green:
+    "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
+  amber: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
+  gray: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+} as const;
+
+type BadgeVariant = keyof typeof BADGE_VARIANTS;
+
+type BadgeProps = {
+  variant?: BadgeVariant;
+  className?: string;
+  children: ReactNode;
+};
+
+/** Small status pill. `gap-1` is what lets an icon sit beside the label. */
+export function Badge({
+  variant = "default",
+  className,
+  children,
+}: Readonly<BadgeProps>) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium",
+        BADGE_VARIANTS[variant],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 export type EmptyStateProps = {
   icon?: LucideIcon;
   title: string;
