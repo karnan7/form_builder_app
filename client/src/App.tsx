@@ -7,6 +7,7 @@ import { GuestRoute, ProtectedRoute } from "./components/auth/RouteGuards";
 import { PageLoader } from "./components/ui/Feedback";
 import Dashboard from "./pages/Dashboard";
 import DashboardLayout from "./Layout/DashboardLayout";
+import Templates from "./pages/Templates";
 
 function App() {
   return (
@@ -18,8 +19,9 @@ function App() {
           <Route path="/register" element={<Register />} />
         </Route>
         <Route element={<ProtectedRoute />}>
-          <Route path="/dashboard" element={<DashboardLayout />}>
+          <Route element={<DashboardLayout />}>
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/templates" element={<Templates />} />
           </Route>
         </Route>
 

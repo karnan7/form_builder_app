@@ -67,7 +67,7 @@ const FormCard = ({
   };
 
   return (
-    <Card hover className="group flex flex-col">
+    <Card hover className="group relative flex cursor-pointer flex-col">
       {/* Soft tinted strip with a single subtle corner motif */}
       <div
         className="relative h-30 w-full overflow-hidden rounded-t-2xl"
@@ -87,7 +87,8 @@ const FormCard = ({
           onClick={() => onPatch(form.id, { isFavorite: !form.isFavorite })}
           className={cn(
             // No chip behind the icon, so the colour alone carries the state.
-            "absolute right-3 top-3 grid h-8 w-8 place-items-center transition-colors",
+            // z-10 keeps it above the title's stretched click overlay.
+            "absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center transition-colors",
             form.isFavorite
               ? "text-red-600 dark:text-red-400"
               : "text-muted hover:text-red-400",
@@ -116,16 +117,14 @@ const FormCard = ({
           <button
             type="button"
             onClick={() => navigate(`/builder/${form.id}`)}
-            className="line-clamp-1 text-left text-base font-semibold text-fg hover:text-brand-600"
+            className="line-clamp-1 text-left text-base font-semibold text-fg transition-colors after:absolute after:inset-0 after:content-[''] group-hover:text-brand-600"
           >
             {form.title}
           </button>
 
-          {/* Dropdown supplies its own <button> around the trigger, so this
-              stays a span — a button inside a button is invalid markup. */}
           <Dropdown
             trigger={
-              <span className="block rounded-lg p-1 text-muted opacity-0 transition hover:bg-surface-2 group-hover:opacity-100">
+              <span className="block rounded-lg p-1 text-muted opacity-0 transition hover:bg-surface-2 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
                 <MoreVertical className="h-4 w-4" />
               </span>
             }

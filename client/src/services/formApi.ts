@@ -1,4 +1,10 @@
-import type { Form, FormStats, FormUpdate, ListParams } from "../types/form";
+import type {
+  Form,
+  FormDraft,
+  FormStats,
+  FormUpdate,
+  ListParams,
+} from "../types/form";
 import { api } from "./api";
 import { mockFormApi } from "../mocks/forms";
 
@@ -18,6 +24,11 @@ export const formApi = {
     USE_MOCKS
       ? mockFormApi.stats()
       : api.get<FormStats>("/forms/stats").then((r) => r.data),
+  /** Blank forms and templates both land here: the body is the whole draft. */
+  create: (draft: FormDraft) =>
+    USE_MOCKS
+      ? mockFormApi.create(draft)
+      : api.post<Form>("/forms", draft).then((r) => r.data),
   remove: (id: string) =>
     USE_MOCKS ? mockFormApi.remove(id) : api.delete(`/forms/${id}`),
   duplicate: (id: string) =>

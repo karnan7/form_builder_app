@@ -44,6 +44,103 @@ export const EMPTY_STATS: FormStats = {
   views: 0,
 };
 
+export type QuestionType =
+  | "short_text"
+  | "long_text"
+  | "email"
+  | "phone"
+  | "number"
+  | "url"
+  | "password"
+  | "address"
+  | "dropdown"
+  | "radio"
+  | "checkbox"
+  | "yes_no"
+  | "date"
+  | "rating"
+  | "file"
+  | "section"
+  | "heading"
+  | "paragraph"
+  | "image";
+
+/** Where a field sits in the builder's palette. */
+export type FieldGroupId = "input" | "choice" | "advanced" | "layout";
+
+export type QuestionOption = {
+  id: string;
+  label: string;
+  /** Submitted instead of `label` when set — empty means "use the label". */
+  value: string;
+};
+
+export type QuestionValidation = {
+  minLength: number | null;
+  maxLength: number | null;
+  min: number | null;
+  max: number | null;
+  /** Source of a RegExp, not a RegExp: this has to survive JSON. */
+  pattern: string;
+  /** Shown when `pattern` fails. */
+  message: string;
+};
+
+/**
+ * One block on the canvas. Every property is present after `createField`, so
+ * the builder's inputs never have to deal with `undefined` — an untouched
+ * field is an empty string, an empty array, or `null` inside `validation`.
+ */
+export type Question = {
+  id: string;
+  type: QuestionType;
+  label: string;
+  placeholder: string;
+  description: string;
+  helpText: string;
+  required: boolean;
+  defaultValue: string;
+  /** Choice types only; empty for everything else. */
+  options: QuestionOption[];
+  /** Copy for the layout types (heading, paragraph) and the image's src. */
+  content: string;
+  validation: QuestionValidation;
+};
+
+export type FormTheme =
+  | "modern"
+  | "corporate"
+  | "minimal"
+  | "gradient"
+  | "glassmorphism";
+
+export type FormDraft = {
+  title: string;
+  description?: string;
+  theme?: FormTheme;
+  questions: Question[];
+};
+
+export type TemplateCategory =
+  | "Feedback"
+  | "HR"
+  | "Events"
+  | "Education"
+  | "Marketing";
+
+/** "All" is the gallery's reset chip, not a category a template can claim. */
+export type TemplateFilter = "All" | TemplateCategory;
+
+export type FormTemplate = {
+  id: string;
+  name: string;
+  category: TemplateCategory;
+  gradient: string;
+  description: string;
+  /** A factory, not a constant: every use needs its own question ids. */
+  build: () => FormDraft;
+};
+
 export type FormsListProps = {
   forms: Form[];
   loading: boolean;

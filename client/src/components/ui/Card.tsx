@@ -17,7 +17,7 @@ export function Card({
       className={cn(
         "rounded-2xl border border-default bg-surface shadow-soft",
         hover &&
-          "transition-all duration-200 hover:shadow-card hover:-translate-y-0.5",
+          "transition-all duration-200 hover:border-brand-300 hover:shadow-card",
         className,
       )}
       {...props}

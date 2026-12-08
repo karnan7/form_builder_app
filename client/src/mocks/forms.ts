@@ -8,7 +8,14 @@
  * they will against the server.
  */
 
-import type { Form, FormStats, FormUpdate, ListParams } from "../types/form";
+import type {
+  Form,
+  FormDraft,
+  FormStats,
+  FormUpdate,
+  ListParams,
+  Question,
+} from "../types/form";
 
 /** Minutes/hours/days ago as an ISO string, to exercise `timeAgo`. */
 const ago = (minutes: number) =>
@@ -117,6 +124,13 @@ const SEED: Form[] = [
 
 let forms: Form[] = [...SEED];
 
+/**
+ * `Form` is the list-level summary and carries no questions, so a created
+ * draft's blocks are parked here until the builder has somewhere to read them
+ * from. The seed forms have no entry — they're summaries, not real drafts.
+ */
+const questionsByForm = new Map<string, Question[]>();
+
 /** Fake network latency, so the loading skeleton is actually visible. */
 const delay = <T>(value: T, ms = 250): Promise<T> =>
   new Promise((resolve) => setTimeout(() => resolve(value), ms));
@@ -132,6 +146,15 @@ const matchesFilter = (form: Form, filter: ListParams["filter"]) => {
   if (filter === "favorites") return form.isFavorite;
   return true;
 };
+
+const newId = () => `f_${crypto.randomUUID().slice(0, 8)}`;
+
+const slugify = (title: string) =>
+  title
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 const matchesSearch = (form: Form, search: string) => {
   if (!search) return true;
@@ -162,8 +185,35 @@ export const mockFormApi = {
     });
   },
 
+  create: (draft: FormDraft) => {
+    const id = newId();
+    const form: Form = {
+      id,
+      title: draft.title,
+      description: draft.description,
+      // A new form is never live, whatever it was built from.
+      status: "draft",
+      // The id suffix keeps the slug unique: two forms from the same template
+      // would otherwise collide on `/f/customer-feedback-survey`.
+      slug: `${slugify(draft.title)}-${id.slice(2)}`,
+      isFavorite: false,
+      isArchived: false,
+      responseCount: 0,
+      views: 0,
+      updatedAt: new Date().toISOString(),
+    };
+
+    questionsByForm.set(id, draft.questions);
+    forms = [form, ...forms];
+    return delay(form);
+  },
+
+  /** The questions `create` stored, for the builder to pick up. */
+  questions: (id: string) => delay(questionsByForm.get(id) ?? []),
+
   remove: (id: string) => {
     forms = forms.filter((f) => f.id !== id);
+    questionsByForm.delete(id);
     return delay(undefined);
   },
 
@@ -173,7 +223,7 @@ export const mockFormApi = {
 
     const copy: Form = {
       ...original,
-      id: `f_${crypto.randomUUID().slice(0, 8)}`,
+      id: newId(),
       title: `${original.title} (copy)`,
       slug: `${original.slug}-copy`,
       status: "draft",
