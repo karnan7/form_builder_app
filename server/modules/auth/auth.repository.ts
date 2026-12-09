@@ -1,5 +1,6 @@
 import { pooled, query, type Executor } from "../../config/db.ts";
-import type { PublicUser, SessionContext } from "./auth.types.ts";
+import type { SessionContext } from "./auth.types.ts";
+import type { PublicUser } from "../../types/user.ts";
 
 /**
  * The client-facing projection of a user row.

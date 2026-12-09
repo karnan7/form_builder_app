@@ -4,7 +4,8 @@ import type {
   RegisterBody,
   ResetPasswordBody,
 } from "./auth.schema.ts";
-import type { PublicUser, SessionContext } from "./auth.types.ts";
+import type { SessionContext } from "./auth.types.ts";
+import type { PublicUser } from "../../types/user.ts";
 import * as authRepository from "./auth.repository.ts";
 import { signToken } from "../../utils/jwt.ts";
 import { AppError } from "../../utils/AppError.ts";
