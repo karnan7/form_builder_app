@@ -9,6 +9,7 @@ import Dashboard from "./pages/Dashboard";
 import DashboardLayout from "./Layout/DashboardLayout";
 import Templates from "./pages/Templates";
 import Settings from "./pages/Settings";
+import MyForms from "./pages/MyForms";
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/templates" element={<Templates />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/forms" element={<MyForms />} />
           </Route>
         </Route>
 
