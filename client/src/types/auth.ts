@@ -3,6 +3,8 @@ export type User = {
   name: string;
   email: string;
   avatarColor: string;
+  /** ISO 8601 — a `Date` on the server, serialized to a string over the wire. */
+  createdAt: string;
 };
 
 export type AuthResponse = {

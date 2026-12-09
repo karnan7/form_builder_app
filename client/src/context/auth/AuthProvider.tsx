@@ -17,7 +17,7 @@ import {
   refreshSession,
   setAccessToken,
   setOnAuthFailure,
-} from "../../services/api";
+} from "../../lib/api";
 
 const CHANNEL_NAME = "form-builder-auth";
 
@@ -72,7 +72,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   // Errors are re-thrown so the login/register form can show them.
   const login = useCallback(
     async (input: LoginInput) => {
-      const { data } = await api.post<AuthResponse>("/auth/login", input, {
+      const data = await api.post<AuthResponse>("/auth/login", input, {
         skipAuthRefresh: true,
       });
       applySession(data);
@@ -83,7 +83,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
 
   const register = useCallback(
     async (input: RegisterInput) => {
-      const { data } = await api.post<AuthResponse>("/auth/register", input, {
+      const data = await api.post<AuthResponse>("/auth/register", input, {
         skipAuthRefresh: true,
       });
       applySession(data);

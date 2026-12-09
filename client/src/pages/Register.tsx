@@ -85,7 +85,7 @@ const Register = () => {
         <Field
           label="Password"
           error={errors.password?.message}
-          hint="At least 6 characters"
+          hint="At least 8 characters"
         >
           <div className="relative">
             <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -96,7 +96,11 @@ const Register = () => {
               invalid={!!errors.password}
               {...register("password", {
                 required: "Password is required",
-                minLength: { value: 6, message: "Use at least 6 characters" },
+                minLength: { value: 8, message: "Use at least 8 characters" },
+                maxLength: {
+                  value: 72,
+                  message: "Use at most 72 characters",
+                },
               })}
             />
           </div>

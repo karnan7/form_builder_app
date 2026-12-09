@@ -142,7 +142,12 @@ export const changePassword = async (req: Request, res: Response) => {
 export const forgotPassword = async (req: Request, res: Response) => {
   const { email } = req.validated!.body as ForgotPasswordBody;
 
-  await authService.forgotPassword(email);
+  // Not awaited on purpose. Registered addresses do a DB write and an email
+  // send; unknown ones return after a lookup. Waiting here would make the
+  // response time reveal which emails have accounts.
+  // TODO(phase-2): Move to a BullMQ queue (retries, survives restarts).
+  // Enqueue only { email }; never put the plain token in the queue.
+  void authService.forgotPassword(email);
 
   // Deliberately identical whether or not that address has an account, and
   // deliberately vague about what was sent. The service is silent for unknown
