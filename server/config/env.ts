@@ -66,6 +66,13 @@ export const env = Object.freeze({
   // HTTPS, and means SameSite stops carrying any CSRF protection. Hosting both
   // under one parent domain lets this stay false and is the better setup.
   cookieCrossSite: process.env.COOKIE_CROSS_SITE === "true",
+
+  // The shared demo account, whose credentials are printed on the login page.
+  // Anyone who signs in as it could otherwise change its password and lock out
+  // every other visitor until somebody edited the database by hand. Empty in
+  // environments that have no demo account, which disables the guard.
+  demoEmail: process.env.DEMO_EMAIL?.trim().toLowerCase() || "",
+
   gemini: {
     apiKey: process.env.GEMINI_API_KEY || "",
     model: process.env.GEMINI_MODEL || "gemini-2.0-flash",

@@ -253,24 +253,27 @@ export const deleteExpiredSessions = async (): Promise<number> => {
 /* -------------------------------------------------------------------------- */
 
 /**
- * The hash to check a change-password request against.
+ * What a change-password request needs to check itself against: the hash to
+ * compare, plus the email so the demo-account guard can run before any bcrypt
+ * work. Both come from one row, so asking for the email costs nothing.
  *
  * Separate from `findAuthRecordByEmail` because the caller here arrived with a
  * token and so knows a user id, not an email — and because this one has no
  * reason to drag the public columns along.
  */
-export const findPasswordHashById = async (
+export const findCredentialsById = async (
   userId: string,
-): Promise<string | null> => {
-  const { rows } = await query<{ passwordHash: string }>(
-    `SELECT password_hash AS "passwordHash"
+): Promise<{ passwordHash: string; email: string } | null> => {
+  const { rows } = await query<{ passwordHash: string; email: string }>(
+    `SELECT password_hash AS "passwordHash",
+            email
        FROM users
       WHERE id = $1
       LIMIT 1`,
     [userId],
   );
 
-  return rows[0]?.passwordHash ?? null;
+  return rows[0] ?? null;
 };
 
 /**

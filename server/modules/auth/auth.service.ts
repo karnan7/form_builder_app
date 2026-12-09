@@ -224,11 +224,19 @@ export async function changePassword(
   { currentPassword, newPassword }: ChangePasswordBody,
   ctx: SessionContext,
 ): Promise<AuthResult> {
-  const currentHash = await authRepository.findPasswordHashById(userId);
-  if (!currentHash) throw AppError.unauthorized(ACCOUNT_GONE);
+  const record = await authRepository.findCredentialsById(userId);
+  if (!record) throw AppError.unauthorized(ACCOUNT_GONE);
+
+  // Checked before bcrypt runs, so the guard costs nothing. The demo account's
+  // credentials are printed on the login page, so letting whoever is signed in
+  // as it set a new password would lock out every other visitor until somebody
+  // edited the database by hand.
+  if (env.demoEmail && record.email.toLowerCase() === env.demoEmail) {
+    throw AppError.forbidden("The demo account's password cannot be changed");
+  }
 
   // pass the raw password. bcrypt.compare hashes it internally, using the salt stored in currentHash
-  const matches = await bcrypt.compare(currentPassword, currentHash);
+  const matches = await bcrypt.compare(currentPassword, record.passwordHash);
 
   // An early return here, unlike in `login`. There is no account to enumerate:
   // whoever is asking already proved they hold a token for this one, so the
