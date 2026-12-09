@@ -7,6 +7,7 @@ import { Link, useNavigate } from "react-router";
 import { useAuth } from "../context/auth";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { getErrorMessage } from "../lib/errors";
 
 type RegisterFormValues = {
   name: string;
@@ -32,7 +33,7 @@ const Register = () => {
       );
       await navigate("/dashboard", { replace: true });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Register failed");
+      toast.error(getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }

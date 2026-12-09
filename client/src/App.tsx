@@ -8,6 +8,7 @@ import { PageLoader } from "./components/ui/Feedback";
 import Dashboard from "./pages/Dashboard";
 import DashboardLayout from "./Layout/DashboardLayout";
 import Templates from "./pages/Templates";
+import Settings from "./pages/Settings";
 
 function App() {
   return (
@@ -22,6 +23,7 @@ function App() {
           <Route element={<DashboardLayout />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/templates" element={<Templates />} />
+            <Route path="/settings" element={<Settings />} />
           </Route>
         </Route>
 

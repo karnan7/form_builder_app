@@ -22,3 +22,18 @@ export type RegisterInput = {
   email: string;
   password: string;
 };
+
+export type ChangePasswordInput = {
+  currentPassword: string;
+  newPassword: string;
+};
+
+export type ForgotPasswordInput = {
+  email: string;
+};
+
+export type ResetPasswordInput = {
+  /** From the `?token=` query param on the emailed reset link. */
+  token: string;
+  newPassword: string;
+};

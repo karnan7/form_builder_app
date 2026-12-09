@@ -1,5 +1,12 @@
 import { createContext } from "react";
-import type { LoginInput, RegisterInput, User } from "../../types/auth";
+import type {
+  ChangePasswordInput,
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+  User,
+} from "../../types/auth";
 
 export const AUTH_STATUS = {
   Loading: "loading",
@@ -18,6 +25,11 @@ export type AuthContextValue = {
   login: (input: LoginInput) => Promise<User>;
   register: (input: RegisterInput) => Promise<User>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
+  changePassword: (input: ChangePasswordInput) => Promise<void>;
+  forgotPassword: (input: ForgotPasswordInput) => Promise<string>;
+  resetPassword: (input: ResetPasswordInput) => Promise<User>;
+  refetchUser: () => Promise<User>;
 };
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

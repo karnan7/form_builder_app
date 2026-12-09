@@ -27,18 +27,6 @@ const BASE_URL: string =
   import.meta.env.VITE_API_URL ?? "http://localhost:5000/api";
 const TIMEOUT_MS = 15_000;
 
-/** A 401 from these means bad credentials or a dead session, never "refresh and retry". */
-const NO_REFRESH_PATHS = [
-  "/auth/login",
-  "/auth/register",
-  "/auth/refresh",
-  "/auth/logout",
-];
-
-function isNoRefreshPath(url?: string): boolean {
-  return !!url && NO_REFRESH_PATHS.some((path) => url.includes(path));
-}
-
 // ---------------------------------------------------------------------------
 // Axios instances
 // ---------------------------------------------------------------------------
@@ -145,12 +133,14 @@ axiosInstance.interceptors.response.use(
 
     const original = error.config as RetryableConfig | undefined;
 
+    // Callers that must never refresh (login, register, logout) pass
+    // `skipAuthRefresh`. /auth/refresh itself uses refreshClient, which has no
+    // interceptors, so it cannot reach here at all.
     const canRefresh =
       error.response?.status === 401 &&
       !!original &&
       !original._retry &&
-      !original.skipAuthRefresh &&
-      !isNoRefreshPath(original.url);
+      !original.skipAuthRefresh;
 
     if (!canRefresh) throw normalizeError(error);
 

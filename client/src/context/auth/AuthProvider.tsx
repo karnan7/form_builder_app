@@ -7,8 +7,11 @@ import {
 } from "react";
 import type {
   AuthResponse,
+  ChangePasswordInput,
+  ForgotPasswordInput,
   LoginInput,
   RegisterInput,
+  ResetPasswordInput,
   User,
 } from "../../types/auth";
 import { AUTH_STATUS, AuthContext, type AuthStatus } from "./auth-context";
@@ -20,6 +23,14 @@ import {
 } from "../../lib/api";
 
 const CHANNEL_NAME = "form-builder-auth";
+
+/** Tells every other open tab to drop its session too. */
+function broadcastLogout(): void {
+  if (typeof BroadcastChannel === "undefined") return;
+  const channel = new BroadcastChannel(CHANNEL_NAME);
+  channel.postMessage("logout");
+  channel.close();
+}
 
 export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [user, setUser] = useState<User | null>(null);
@@ -98,13 +109,67 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     } finally {
       // Clear locally even if the server call fails (e.g. offline).
       clearSession();
-      if (typeof BroadcastChannel !== "undefined") {
-        const channel = new BroadcastChannel(CHANNEL_NAME);
-        channel.postMessage("logout");
-        channel.close();
-      }
+      broadcastLogout();
     }
   }, [clearSession]);
+
+  // Needs a bearer token: it acts on every session the user has, so the server
+  // has to know who is asking. No skipAuthRefresh — if the access token has
+  // lapsed, refreshing and retrying is exactly right.
+  const logoutAll = useCallback(async () => {
+    try {
+      await api.post("/auth/logout-all");
+    } finally {
+      clearSession();
+      broadcastLogout();
+    }
+  }, [clearSession]);
+
+  // The server revoked every session and issued a replacement. Applying it keeps
+  // this device signed in; dropping it would leave an access token in memory
+  // whose refresh cookie is already dead, so the next refresh would sign out.
+  const changePassword = useCallback(
+    async (input: ChangePasswordInput) => {
+      const data = await api.post<AuthResponse>("/auth/change-password", input);
+      applySession(data);
+    },
+    [applySession],
+  );
+
+  // `data` is null here — the message is the entire payload. The server words it
+  // identically whether or not the address is registered, so showing it verbatim
+  // cannot leak who has an account.
+  const forgotPassword = useCallback(async (input: ForgotPasswordInput) => {
+    const body = await api.raw<null>({
+      method: "POST",
+      url: "/auth/forgot-password",
+      data: input,
+      skipAuthRefresh: true,
+    });
+    return (
+      body.message ?? "If that email is registered, a reset link is on its way"
+    );
+  }, []);
+
+  // Like changePassword, except the caller was not signed in beforehand, so this
+  // signs them in. skipAuthRefresh because a 401 here means a spent reset token,
+  // not an expired session worth refreshing.
+  const resetPassword = useCallback(
+    async (input: ResetPasswordInput) => {
+      const data = await api.post<AuthResponse>("/auth/reset-password", input, {
+        skipAuthRefresh: true,
+      });
+      applySession(data);
+      return data.user;
+    },
+    [applySession],
+  );
+
+  const refetchUser = useCallback(async () => {
+    const fresh = await api.get<User>("/auth/me");
+    setUser(fresh);
+    return fresh;
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -115,8 +180,24 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       login,
       register,
       logout,
+      logoutAll,
+      changePassword,
+      forgotPassword,
+      resetPassword,
+      refetchUser,
     }),
-    [user, status, login, register, logout],
+    [
+      user,
+      status,
+      login,
+      register,
+      logout,
+      logoutAll,
+      changePassword,
+      forgotPassword,
+      resetPassword,
+      refetchUser,
+    ],
   );
   return <AuthContext value={value}>{children}</AuthContext>;
 }

@@ -7,6 +7,7 @@ import { Field, Input } from "../components/ui/Input";
 import { Button } from "../components/ui/Button";
 import { toast } from "sonner";
 import AuthLayout from "../components/auth/AuthLayout";
+import { getErrorMessage } from "../lib/errors";
 
 type LoginFormValues = {
   email: string;
@@ -32,7 +33,7 @@ const Login = () => {
       toast.success(`Welcome back, ${user.name.split(" ")[0]}!`);
       await navigate(location.state?.from || "/dashboard", { replace: true });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Login failed");
+      toast.error(getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }

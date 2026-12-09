@@ -176,7 +176,8 @@ const FALLBACK_MESSAGES: Partial<Record<ErrorCode, string>> = {
   NETWORK_ERROR:
     "You appear to be offline. Check your connection and try again.",
   TIMEOUT: "The server is taking too long to respond. Please try again.",
-  TOO_MANY_REQUESTS: "Too many attempts. Please wait a moment and try again.",
+  // No TOO_MANY_REQUESTS entry: 429 is a 4xx, so getErrorMessage returns the
+  // server's message, which names the specific limit that was hit.
   SERVICE_UNAVAILABLE:
     "The service is temporarily unavailable. Please try again shortly.",
   INTERNAL_ERROR: "Something went wrong on our side. Please try again.",
@@ -214,10 +215,29 @@ export function getFieldErrors(err: unknown): Record<string, string> {
   return {};
 }
 
-/** Zod issue path (["address", "city"]) → "address.city"; anything unusable → "_form". */
+/**
+ * The server validates `{ body, params, query }` as one object, so every key it
+ * returns is scoped: `"body.email"`, not `"email"`. Form fields are registered
+ * under the bare name, so the scope segment has to come off or `setError` would
+ * silently match nothing.
+ */
+const REQUEST_SCOPES = new Set(["body", "params", "query"]);
+
+/** `"body.email"` → `"email"`; the server's no-path marker `"_"` → `"_form"`. */
+function stripScope(key: string): string {
+  const bare = key.replace(/^(?:body|params|query)\./, "");
+  return bare === "" || bare === "_" ? "_form" : bare;
+}
+
+/** Zod issue path (["body", "city"]) → "city"; anything unusable → "_form". */
 function issuePathToKey(path: unknown): string {
-  if (Array.isArray(path)) return path.join(".");
-  if (typeof path === "string" || typeof path === "number") return String(path);
+  if (Array.isArray(path)) {
+    const parts = REQUEST_SCOPES.has(String(path[0])) ? path.slice(1) : path;
+    return parts.length ? parts.join(".") : "_form";
+  }
+  if (typeof path === "string" || typeof path === "number") {
+    return stripScope(String(path));
+  }
   return "_form";
 }
 
@@ -242,7 +262,7 @@ function fieldErrorsFromMap(details: object): Record<string, string> {
   const result: Record<string, string> = {};
   for (const [key, value] of Object.entries(source)) {
     const first = Array.isArray(value) ? value[0] : value;
-    if (typeof first === "string") result[key] = first;
+    if (typeof first === "string") result[stripScope(key)] ??= first;
   }
   return result;
 }
