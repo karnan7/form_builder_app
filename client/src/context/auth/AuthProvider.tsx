@@ -12,7 +12,6 @@ import type {
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
-  User,
 } from "../../types/auth";
 import { AUTH_STATUS, AuthContext, type AuthStatus } from "./auth-context";
 import {
@@ -21,6 +20,7 @@ import {
   setAccessToken,
   setOnAuthFailure,
 } from "../../lib/api";
+import type { User } from "../../types/user";
 
 const CHANNEL_NAME = "form-builder-auth";
 

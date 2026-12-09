@@ -1,27 +1,39 @@
-export type User = {
-  id: string;
-  name: string;
-  email: string;
-  avatarColor: string;
-  /** ISO 8601 — a `Date` on the server, serialized to a string over the wire. */
-  createdAt: string;
-};
+import { z } from "zod";
+import type { User } from "./user";
 
 export type AuthResponse = {
   accessToken: string;
   user: User;
 };
 
-export type LoginInput = {
-  email: string;
-  password: string;
-};
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email("Enter a valid email address"));
 
-export type RegisterInput = {
-  name: string;
-  email: string;
-  password: string;
-};
+const password = z
+  .string()
+  .min(8, "Use at least 8 characters")
+  .max(72, "Use at most 72 characters");
+
+export const loginSchema = z.object({
+  email,
+  password: z.string().min(1, "Password is required"),
+});
+
+export const registerSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Enter your full name")
+    .max(80, "Name is too long"),
+  email,
+  password,
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+export type RegisterInput = z.infer<typeof registerSchema>;
 
 export type ChangePasswordInput = {
   currentPassword: string;

@@ -5,8 +5,8 @@ import type {
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
-  User,
 } from "../../types/auth";
+import type { User } from "../../types/user";
 
 export const AUTH_STATUS = {
   Loading: "loading",

@@ -2,17 +2,14 @@ import { useState } from "react";
 import { Mail, Lock } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "../context/auth";
 import { Field, Input } from "../components/ui/Input";
 import { Button } from "../components/ui/Button";
 import { toast } from "sonner";
 import AuthLayout from "../components/auth/AuthLayout";
 import { getErrorMessage } from "../lib/errors";
-
-type LoginFormValues = {
-  email: string;
-  password: string;
-};
+import { loginSchema, type LoginInput } from "../types/auth";
 
 const Login = () => {
   const { login } = useAuth();
@@ -24,9 +21,9 @@ const Login = () => {
     handleSubmit,
     setValue,
     formState: { errors },
-  } = useForm<LoginFormValues>();
+  } = useForm<LoginInput>({ resolver: zodResolver(loginSchema) });
 
-  const onSubmit = async (values: LoginFormValues) => {
+  const onSubmit = async (values: LoginInput) => {
     setSubmitting(true);
     try {
       const user = await login(values);
@@ -70,7 +67,13 @@ const Login = () => {
       <p className="mt-1.5 text-sm text-muted">
         Log in to your FormNest AI workspace.
       </p>
-      <form onSubmit={handleSubmit(onSubmit)} className="mt-7 space-y-4">
+      {/* noValidate: the schema is the only validator. Without it the browser's
+          own check on type="email" cancels submit before RHF ever runs. */}
+      <form
+        noValidate
+        onSubmit={handleSubmit(onSubmit)}
+        className="mt-7 space-y-4"
+      >
         <Field label="Email" error={errors.email?.message}>
           <div className="relative">
             <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -80,7 +83,7 @@ const Login = () => {
               placeholder="you@company.com"
               className="pl-10"
               invalid={!!errors.email}
-              {...register("email", { required: "Email is required" })}
+              {...register("email")}
             />
           </div>
         </Field>
@@ -94,9 +97,7 @@ const Login = () => {
               placeholder="••••••••"
               className="pl-10"
               invalid={!!errors.password}
-              {...register("password", {
-                required: "Password is required",
-              })}
+              {...register("password")}
             />
           </div>
         </Field>

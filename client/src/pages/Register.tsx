@@ -6,14 +6,11 @@ import { Button } from "../components/ui/Button";
 import { Link, useNavigate } from "react-router";
 import { useAuth } from "../context/auth";
 import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { getErrorMessage } from "../lib/errors";
+import { registerSchema, type RegisterInput } from "../types/auth";
 
-type RegisterFormValues = {
-  name: string;
-  email: string;
-  password: string;
-};
 const Register = () => {
   const { register: signup } = useAuth();
   const navigate = useNavigate();
@@ -22,9 +19,9 @@ const Register = () => {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<RegisterFormValues>();
+  } = useForm<RegisterInput>({ resolver: zodResolver(registerSchema) });
 
-  const onSubmit = async (values: RegisterFormValues) => {
+  const onSubmit = async (values: RegisterInput) => {
     setSubmitting(true);
     try {
       const user = await signup(values);
@@ -48,7 +45,13 @@ const Register = () => {
         Start building forms for free. No credit card.
       </p>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="mt-7 space-y-4">
+      {/* noValidate: the schema is the only validator. Without it the browser's
+          own check on type="email" cancels submit before RHF ever runs. */}
+      <form
+        noValidate
+        onSubmit={handleSubmit(onSubmit)}
+        className="mt-7 space-y-4"
+      >
         <Field label="Full name" error={errors.name?.message}>
           <div className="relative">
             <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -56,10 +59,7 @@ const Register = () => {
               placeholder="Jane Cooper"
               className="pl-10"
               invalid={!!errors.name}
-              {...register("name", {
-                required: "Name is required",
-                minLength: { value: 2, message: "Name is too short" },
-              })}
+              {...register("name")}
             />
           </div>
         </Field>
@@ -72,13 +72,7 @@ const Register = () => {
               placeholder="you@company.com"
               className="pl-10"
               invalid={!!errors.email}
-              {...register("email", {
-                required: "Email is required",
-                pattern: {
-                  value: /^[^\s@]+@[^\s@.]+\.[^\s@.]+$/,
-                  message: "Enter a valid email",
-                },
-              })}
+              {...register("email")}
             />
           </div>
         </Field>
@@ -95,14 +89,7 @@ const Register = () => {
               placeholder="••••••••"
               className="pl-10"
               invalid={!!errors.password}
-              {...register("password", {
-                required: "Password is required",
-                minLength: { value: 8, message: "Use at least 8 characters" },
-                maxLength: {
-                  value: 72,
-                  message: "Use at most 72 characters",
-                },
-              })}
+              {...register("password")}
             />
           </div>
         </Field>
