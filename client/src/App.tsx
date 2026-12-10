@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
-import { Suspense } from "react";
+import { lazy, Suspense } from "react";
 
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -7,9 +7,11 @@ import { GuestRoute, ProtectedRoute } from "./components/auth/RouteGuards";
 import { PageLoader } from "./components/ui/Feedback";
 import Dashboard from "./pages/Dashboard";
 import DashboardLayout from "./Layout/DashboardLayout";
-import Templates from "./pages/Templates";
-import Settings from "./pages/Settings";
-import MyForms from "./pages/MyForms";
+import NotFound from "./pages/NotFound";
+
+const Templates = lazy(() => import("./pages/Templates"));
+const Settings = lazy(() => import("./pages/Settings"));
+const MyForms = lazy(() => import("./pages/MyForms"));
 
 function App() {
   return (
@@ -30,6 +32,7 @@ function App() {
         </Route>
 
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
   );

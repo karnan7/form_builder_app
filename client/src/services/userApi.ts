@@ -1,5 +1,4 @@
-import type { User } from "../types/auth";
-import type { UpdateProfileInput } from "../types/user";
+import type { UpdateProfileInput, User } from "../types/user";
 import { api } from "../lib/api";
 
 /**

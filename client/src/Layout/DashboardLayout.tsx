@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import {
   LayoutDashboard,
   LayoutTemplate,
@@ -19,6 +19,7 @@ import { Logo } from "../components/Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import ProfileMenu from "../components/dashboard/ProfileMenu";
 import CommandPalette from "../components/CommandPalette";
+import { PageLoader } from "../components/ui/Feedback";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -195,7 +196,10 @@ const DashboardLayout = () => {
           </div>
         </header>
         <main className="flex-1">
-          <Outlet />
+          {/* Keeps the shell mounted while a lazy route's chunk loads. */}
+          <Suspense fallback={<PageLoader />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
       <CommandPalette open={paletteOpen} setOpen={setPaletteOpen} />
