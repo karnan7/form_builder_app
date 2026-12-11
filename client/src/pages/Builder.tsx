@@ -1,0 +1,646 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { toast } from "sonner";
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  closestCenter,
+  useDroppable,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import {
+  ArrowLeft,
+  Undo2,
+  Redo2,
+  Eye,
+  Share2,
+  Globe,
+  Layers,
+  Settings2,
+  Check,
+  Loader2,
+  Inbox,
+  BarChart3,
+  FileQuestion,
+} from "lucide-react";
+import type {
+  FormContent,
+  FormDetail,
+  Question,
+  QuestionType,
+} from "../types/form";
+import { formApi } from "../services/formApi";
+import { useHistoryState } from "../hooks/useHistoryState";
+import { useDebounce } from "../hooks/useDebounce";
+import { createField, FIELD_DEFS } from "../lib/fieldTypes";
+import { resolveAccent } from "../lib/themes";
+import { getErrorMessage } from "../lib/errors";
+import { cn } from "../lib/utils";
+import { Logo } from "../components/Logo";
+import { Button } from "../components/ui/Button";
+import { PageLoader, EmptyState } from "../components/ui/Feedback";
+import { Modal } from "../components/ui/Modal";
+import { FieldPalette } from "../components/builder/FieldPalette";
+import { SortableField } from "../components/builder/SortableField";
+import { SettingsPanel } from "../components/builder/SettingsPanel";
+import { ShareModal } from "../components/builder/ShareModal";
+import { isPaletteDrag } from "../components/builder/dragData";
+import { FormView } from "../components/public/FormView";
+
+type SaveState = "saved" | "saving" | "dirty";
+
+/** What the DragOverlay is currently following. */
+type ActiveDrag =
+  | { fromPalette: true; type: QuestionType }
+  | { fromPalette: false; field: Question };
+
+export default function Builder() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+
+  const {
+    state: form,
+    set: setForm,
+    reset,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+  } = useHistoryState<FormDetail | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<"build" | "design">("build");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const [preview, setPreview] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
+
+  const formIdRef = useRef<string | null>(null);
+  // Loading and publishing both replace `form`; without this the autosave
+  // effect would immediately write the server's own response back to it.
+  const skipSaveRef = useRef(true);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+  );
+
+  // ----- Load, or create when the route is /builder/new -----
+  useEffect(() => {
+    let active = true;
+    skipSaveRef.current = true;
+
+    async function init() {
+      if (!id) return;
+      setLoading(true);
+      try {
+        if (id === "new") {
+          const created = await formApi.create({
+            title: "Untitled form",
+            questions: [],
+          });
+          if (!active) return;
+          const detail = await formApi.get(created.id);
+          if (!active) return;
+          formIdRef.current = detail.id;
+          reset(detail);
+          // Replace so Back doesn't land here and create a second form.
+          void navigate(`/builder/${detail.id}`, { replace: true });
+        } else {
+          const loaded = await formApi.get(id);
+          if (!active) return;
+          formIdRef.current = loaded.id;
+          reset(loaded);
+        }
+      } catch (err) {
+        if (!active) return;
+        toast.error(getErrorMessage(err));
+        void navigate("/forms");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void init();
+    return () => {
+      active = false;
+    };
+    // `reset`/`navigate` are stable, and re-running on them would refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  // ----- Autosave: debounce the whole draft, not each keystroke -----
+  const debouncedForm = useDebounce(form, 800);
+  useEffect(() => {
+    if (!debouncedForm || !formIdRef.current) return;
+    if (skipSaveRef.current) {
+      skipSaveRef.current = false;
+      return;
+    }
+
+    const payload: FormContent = {
+      title: debouncedForm.title,
+      description: debouncedForm.description,
+      theme: debouncedForm.theme,
+      settings: debouncedForm.settings,
+      questions: debouncedForm.questions,
+    };
+
+    setSaveState("saving");
+    formApi
+      .saveDraft(formIdRef.current, payload)
+      .then(() => setSaveState("saved"))
+      .catch((err: unknown) => {
+        setSaveState("dirty");
+        toast.error(getErrorMessage(err));
+      });
+  }, [debouncedForm]);
+
+  const markDirty = useCallback(() => setSaveState("dirty"), []);
+
+  /** Every content edit goes through here so history and autosave stay in step. */
+  const patchForm = useCallback(
+    (patch: Partial<FormDetail>) => {
+      setForm((prev) => (prev ? { ...prev, ...patch } : prev));
+      markDirty();
+    },
+    [setForm, markDirty],
+  );
+
+  const patchQuestions = useCallback(
+    (update: (questions: Question[]) => Question[]) => {
+      setForm((prev) =>
+        prev ? { ...prev, questions: update(prev.questions) } : prev,
+      );
+      markDirty();
+    },
+    [setForm, markDirty],
+  );
+
+  // ----- Field operations -----
+  const addField = useCallback(
+    (type: QuestionType, index?: number) => {
+      const field = createField(type);
+      patchQuestions((questions) => {
+        const next = [...questions];
+        next.splice(index ?? next.length, 0, field);
+        return next;
+      });
+      setSelectedId(field.id);
+      setExpandedId(field.id);
+    },
+    [patchQuestions],
+  );
+
+  const updateField = useCallback(
+    (updated: Question) => {
+      patchQuestions((questions) =>
+        questions.map((q) => (q.id === updated.id ? updated : q)),
+      );
+    },
+    [patchQuestions],
+  );
+
+  const duplicateField = useCallback(
+    (fieldId: string) => {
+      patchQuestions((questions) => {
+        const index = questions.findIndex((q) => q.id === fieldId);
+        if (index === -1) return questions;
+
+        // A fresh field supplies the new id; the original supplies everything
+        // else, options included — hence the deep clone.
+        const source = questions[index];
+        const copy: Question = {
+          ...structuredClone(source),
+          id: createField(source.type).id,
+        };
+        const next = [...questions];
+        next.splice(index + 1, 0, copy);
+        return next;
+      });
+    },
+    [patchQuestions],
+  );
+
+  const deleteField = useCallback(
+    (fieldId: string) => {
+      patchQuestions((questions) => questions.filter((q) => q.id !== fieldId));
+      setExpandedId((prev) => (prev === fieldId ? null : prev));
+      setSelectedId((prev) => (prev === fieldId ? null : prev));
+    },
+    [patchQuestions],
+  );
+
+  // ----- Drag & drop: palette inserts, canvas reorders -----
+  const handleDragStart = ({ active }: DragStartEvent) => {
+    const data: unknown = active.data.current;
+    if (isPaletteDrag(data)) {
+      setActiveDrag({ fromPalette: true, type: data.type });
+      return;
+    }
+    const field = form?.questions.find((q) => q.id === active.id);
+    setActiveDrag(field ? { fromPalette: false, field } : null);
+  };
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    setActiveDrag(null);
+    if (!over || !form) return;
+
+    const data: unknown = active.data.current;
+    if (isPaletteDrag(data)) {
+      const overIndex =
+        over.id === "canvas"
+          ? form.questions.length
+          : form.questions.findIndex((q) => q.id === over.id);
+      addField(data.type, overIndex === -1 ? form.questions.length : overIndex);
+      return;
+    }
+
+    if (active.id === over.id) return;
+    patchQuestions((questions) => {
+      const from = questions.findIndex((q) => q.id === active.id);
+      const to = questions.findIndex((q) => q.id === over.id);
+      if (from === -1 || to === -1) return questions;
+      return arrayMove(questions, from, to);
+    });
+  };
+
+  // ----- Keyboard shortcuts -----
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+        markDirty();
+      } else if (key === "y" || (key === "z" && e.shiftKey)) {
+        e.preventDefault();
+        redo();
+        markDirty();
+      } else if (key === "p") {
+        e.preventDefault();
+        setPreview(true);
+      }
+    };
+
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [undo, redo, markDirty]);
+
+  const togglePublish = async () => {
+    if (!form || !formIdRef.current) return;
+    setPublishing(true);
+    try {
+      const updated = await formApi.publish(
+        formIdRef.current,
+        form.status !== "published",
+      );
+      // No save-skip here on purpose: `saveDraft` never sends status or slug,
+      // so letting the autosave run flushes any edit made just before publish.
+      setForm((prev) =>
+        prev ? { ...prev, status: updated.status, slug: updated.slug } : prev,
+      );
+      const live = updated.status === "published";
+      toast.success(live ? "Form published 🚀" : "Form unpublished");
+      if (live) setShareOpen(true);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  if (loading || !form) return <PageLoader label="Loading builder…" fullScreen />;
+
+  const published = form.status === "published";
+  const accent = resolveAccent(form.theme, form.settings.primaryColor);
+
+  return (
+    <div className="flex h-screen flex-col bg-app">
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-default bg-surface px-3 lg:px-4">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => void navigate("/forms")}
+          aria-label="Back to my forms"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Button>
+        <Logo showText={false} size={30} />
+
+        <input
+          value={form.title}
+          aria-label="Form title"
+          onChange={(e) => patchForm({ title: e.target.value })}
+          className="min-w-0 max-w-xs flex-1 truncate rounded-lg bg-transparent px-2 py-1 text-sm font-semibold text-fg outline-none hover:bg-surface-2 focus:bg-surface-2"
+        />
+
+        <SaveIndicator state={saveState} />
+
+        <div className="ml-auto flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={!canUndo}
+            onClick={() => {
+              undo();
+              markDirty();
+            }}
+            aria-label="Undo"
+            title="Undo (⌘Z)"
+          >
+            <Undo2 className="h-4.5 w-4.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={!canRedo}
+            onClick={() => {
+              redo();
+              markDirty();
+            }}
+            aria-label="Redo"
+            title="Redo (⌘⇧Z)"
+          >
+            <Redo2 className="h-4.5 w-4.5" />
+          </Button>
+
+          <div className="mx-1 hidden h-6 w-px bg-[var(--border)] sm:block" />
+
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => void navigate(`/forms/${form.id}/responses`)}
+            aria-label="Responses"
+            title="Responses"
+          >
+            <Inbox className="h-4.5 w-4.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => void navigate(`/forms/${form.id}/analytics`)}
+            aria-label="Analytics"
+            title="Analytics"
+          >
+            <BarChart3 className="h-4.5 w-4.5" />
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setPreview(true)}>
+            <Eye className="h-4 w-4" />
+            <span className="hidden sm:inline">Preview</span>
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setShareOpen(true)}
+            disabled={!published}
+          >
+            <Share2 className="h-4 w-4" />
+            <span className="hidden sm:inline">Share</span>
+          </Button>
+          <Button
+            size="sm"
+            variant={published ? "outline" : "primary"}
+            loading={publishing}
+            onClick={() => void togglePublish()}
+          >
+            <Globe className="h-4 w-4" />
+            {published ? "Unpublish" : "Publish"}
+          </Button>
+        </div>
+      </header>
+
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onDragCancel={() => setActiveDrag(null)}
+      >
+        <div className="flex min-h-0 flex-1">
+          <aside className="hidden w-64 shrink-0 overflow-y-auto border-r border-default bg-surface p-4 lg:block">
+            <p className="mb-3 text-sm font-semibold text-fg">Add fields</p>
+            <FieldPalette onAdd={(type) => addField(type)} />
+          </aside>
+
+          <main className="min-w-0 flex-1 overflow-y-auto">
+            <div className="mx-auto max-w-2xl px-4 py-8">
+              {/* The side rails are hidden below lg, so small screens tab instead. */}
+              <div className="mb-4 flex gap-1 rounded-xl bg-surface-2 p-1 xl:hidden">
+                <TabButton
+                  active={tab === "build"}
+                  onClick={() => setTab("build")}
+                  icon={Layers}
+                >
+                  Build
+                </TabButton>
+                <TabButton
+                  active={tab === "design"}
+                  onClick={() => setTab("design")}
+                  icon={Settings2}
+                >
+                  Design
+                </TabButton>
+              </div>
+
+              <div className={cn(tab === "design" && "hidden xl:block")}>
+                <div className="mb-5 rounded-2xl border border-default bg-surface p-5">
+                  <input
+                    value={form.title}
+                    placeholder="Form title"
+                    aria-label="Form title"
+                    onChange={(e) => patchForm({ title: e.target.value })}
+                    className="w-full bg-transparent text-2xl font-bold tracking-tight text-fg outline-none placeholder:text-muted"
+                  />
+                  <input
+                    value={form.description ?? ""}
+                    placeholder="Add a description (optional)"
+                    aria-label="Form description"
+                    onChange={(e) => patchForm({ description: e.target.value })}
+                    className="mt-1.5 w-full bg-transparent text-sm text-muted outline-none"
+                  />
+                </div>
+
+                <CanvasDropArea hasFields={form.questions.length > 0}>
+                  <SortableContext
+                    items={form.questions.map((q) => q.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    <div className="space-y-3">
+                      {form.questions.map((q) => (
+                        <SortableField
+                          key={q.id}
+                          field={q}
+                          expanded={expandedId === q.id}
+                          selected={selectedId === q.id}
+                          accent={accent}
+                          onToggle={() =>
+                            setExpandedId(expandedId === q.id ? null : q.id)
+                          }
+                          onSelect={() => setSelectedId(q.id)}
+                          onChange={updateField}
+                          onDuplicate={() => duplicateField(q.id)}
+                          onDelete={() => deleteField(q.id)}
+                        />
+                      ))}
+                    </div>
+                  </SortableContext>
+
+                  {form.questions.length === 0 && (
+                    <EmptyState
+                      icon={FileQuestion}
+                      title="Your form is empty"
+                      description="Add fields from the left, or drag them onto the canvas."
+                      action={
+                        <Button onClick={() => addField("short_text")}>
+                          Add a field
+                        </Button>
+                      }
+                    />
+                  )}
+                </CanvasDropArea>
+              </div>
+
+              {tab === "design" && (
+                <div className="xl:hidden">
+                  <SettingsPanel form={form} onChange={patchForm} />
+                </div>
+              )}
+            </div>
+          </main>
+
+          <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-default bg-surface p-5 xl:block">
+            <SettingsPanel form={form} onChange={patchForm} />
+          </aside>
+        </div>
+
+        <DragOverlay dropAnimation={{ duration: 180, easing: "ease" }}>
+          {activeDrag && <DragPreview drag={activeDrag} />}
+        </DragOverlay>
+      </DndContext>
+
+      <Modal
+        open={preview}
+        onClose={() => setPreview(false)}
+        size="xl"
+        title="Preview"
+      >
+        <div className="-mx-5 -mb-5 max-h-[75vh] overflow-y-auto rounded-b-2xl">
+          <FormView form={form} preview />
+        </div>
+      </Modal>
+
+      <ShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        form={form}
+      />
+    </div>
+  );
+}
+
+/** Floating card under the cursor while dragging, for both drag sources. */
+function DragPreview({ drag }: Readonly<{ drag: ActiveDrag }>) {
+  const type = drag.fromPalette ? drag.type : drag.field.type;
+  const def = FIELD_DEFS[type];
+  const label = drag.fromPalette ? def.label : drag.field.label;
+
+  return (
+    <div className="flex w-64 cursor-grabbing items-center gap-2.5 rounded-xl border border-brand-300 bg-surface px-3 py-2.5 shadow-pop ring-2 ring-brand-500/15">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300">
+        <def.icon className="h-4 w-4" strokeWidth={1.8} />
+      </span>
+      <span className="flex-1 truncate text-sm font-semibold text-fg">
+        {label}
+      </span>
+      {drag.fromPalette && (
+        <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-600 dark:bg-brand-900/40 dark:text-brand-300">
+          New
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Catches drops that land on empty space rather than on a field. */
+function CanvasDropArea({
+  hasFields,
+  children,
+}: Readonly<{ hasFields: boolean; children: React.ReactNode }>) {
+  const { setNodeRef, isOver } = useDroppable({ id: "canvas" });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={cn(
+        "rounded-2xl transition-colors",
+        isOver && "ring-2 ring-brand-400 ring-offset-4 ring-offset-app",
+        !hasFields && "border-2 border-dashed border-default p-2",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+type TabButtonProps = {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ComponentType<{ className?: string }>;
+  children: React.ReactNode;
+};
+
+function TabButton({
+  active,
+  onClick,
+  icon: Icon,
+  children,
+}: Readonly<TabButtonProps>) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition",
+        active ? "bg-surface text-fg shadow-soft" : "text-muted",
+      )}
+    >
+      <Icon className="h-4 w-4" /> {children}
+    </button>
+  );
+}
+
+const SAVE_META = {
+  saved: { icon: Check, text: "Saved", cls: "text-emerald-600", spin: false },
+  saving: { icon: Loader2, text: "Saving…", cls: "text-muted", spin: true },
+  dirty: { icon: Loader2, text: "Unsaved", cls: "text-amber-600", spin: false },
+} as const;
+
+function SaveIndicator({ state }: Readonly<{ state: SaveState }>) {
+  const { icon: Icon, text, cls, spin } = SAVE_META[state];
+
+  return (
+    <span
+      className={cn(
+        "hidden items-center gap-1.5 text-xs font-medium sm:flex",
+        cls,
+      )}
+    >
+      <Icon className={cn("h-3.5 w-3.5", spin && "animate-spin")} /> {text}
+    </span>
+  );
+}

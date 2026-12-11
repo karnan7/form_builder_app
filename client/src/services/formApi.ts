@@ -1,6 +1,8 @@
 import type {
   Form,
+  FormDetail,
   FormDraft,
+  FormContent,
   FormStats,
   FormUpdate,
   ListParams,
@@ -22,9 +24,21 @@ export const formApi = {
       : api.get<Form[]>("/forms", { params }),
   stats: () =>
     USE_MOCKS ? mockFormApi.stats() : api.get<FormStats>("/forms/stats"),
+  /** The builder's load: the summary plus questions, theme and settings. */
+  get: (id: string) =>
+    USE_MOCKS ? mockFormApi.get(id) : api.get<FormDetail>(`/forms/${id}`),
   /** Blank forms and templates both land here: the body is the whole draft. */
   create: (draft: FormDraft) =>
     USE_MOCKS ? mockFormApi.create(draft) : api.post<Form>("/forms", draft),
+  /** Autosave. Separate from `update` because it replaces content, not flags. */
+  saveDraft: (id: string, payload: FormContent) =>
+    USE_MOCKS
+      ? mockFormApi.saveDraft(id, payload)
+      : api.put<FormDetail>(`/forms/${id}`, payload),
+  publish: (id: string, publish: boolean) =>
+    USE_MOCKS
+      ? mockFormApi.publish(id, publish)
+      : api.post<Form>(`/forms/${id}/publish`, { publish }),
   remove: (id: string) =>
     USE_MOCKS ? mockFormApi.remove(id) : api.delete(`/forms/${id}`),
   duplicate: (id: string) =>

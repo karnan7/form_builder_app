@@ -12,6 +12,7 @@ import NotFound from "./pages/NotFound";
 const Templates = lazy(() => import("./pages/Templates"));
 const Settings = lazy(() => import("./pages/Settings"));
 const MyForms = lazy(() => import("./pages/MyForms"));
+const Builder = lazy(() => import("./pages/Builder"));
 
 function App() {
   return (
@@ -23,6 +24,8 @@ function App() {
           <Route path="/register" element={<Register />} />
         </Route>
         <Route element={<ProtectedRoute />}>
+          {/* Full-screen: the builder has its own chrome, not the dashboard shell. */}
+          <Route path="/builder/:id" element={<Builder />} />
           <Route element={<DashboardLayout />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/templates" element={<Templates />} />

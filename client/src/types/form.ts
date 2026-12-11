@@ -82,8 +82,6 @@ export type QuestionValidation = {
   max: number | null;
   /** Source of a RegExp, not a RegExp: this has to survive JSON. */
   pattern: string;
-  /** Shown when `pattern` fails. */
-  message: string;
 };
 
 /**
@@ -107,6 +105,12 @@ export type Question = {
   validation: QuestionValidation;
 };
 
+/** One answer. Checkbox groups hold many labels, rating holds a number. */
+export type AnswerValue = string | string[] | number | undefined;
+
+/** A whole submission, keyed by question id. */
+export type Answers = Record<string, AnswerValue>;
+
 export type FormTheme =
   | "modern"
   | "corporate"
@@ -114,12 +118,51 @@ export type FormTheme =
   | "gradient"
   | "glassmorphism";
 
-export type FormDraft = {
-  title: string;
-  description?: string;
-  theme?: FormTheme;
+/** Form-level options that aren't content: branding and submit behaviour. */
+export type FormSettings = {
+  /** Overrides the theme's accent. Empty means "use the theme's own". */
+  primaryColor: string;
+  submitLabel: string;
+  successMessage: string;
+  collectEmail: boolean;
+};
+
+export const DEFAULT_SETTINGS: FormSettings = {
+  primaryColor: "",
+  submitLabel: "Submit",
+  successMessage: "Thanks! Your response has been recorded.",
+  collectEmail: false,
+};
+
+/**
+ * What `GET /forms/:id` returns: the list summary plus everything the builder
+ * edits. `Form` stays lean because the list fetches dozens of them at once.
+ */
+export type FormDetail = Form & {
+  theme: FormTheme;
+  settings: FormSettings;
   questions: Question[];
 };
+
+/**
+ * The editable half of a form — no status, slug or counters. It is what the
+ * builder owns, what autosave sends, and all the renderer needs.
+ */
+export type FormContent = Pick<
+  FormDetail,
+  "title" | "description" | "theme" | "settings" | "questions"
+>;
+
+/**
+ * Creating a form. Same content, except the server fills in `theme` and
+ * `settings` when they're omitted — a blank form and most templates say
+ * nothing about either.
+ */
+export type FormDraft = Pick<
+  FormContent,
+  "title" | "description" | "questions"
+> &
+  Partial<Pick<FormContent, "theme" | "settings">>;
 
 export type TemplateCategory =
   | "Feedback"

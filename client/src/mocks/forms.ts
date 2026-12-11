@@ -8,13 +8,15 @@
  * they will against the server.
  */
 
-import type {
-  Form,
-  FormDraft,
-  FormStats,
-  FormUpdate,
-  ListParams,
-  Question,
+import {
+  DEFAULT_SETTINGS,
+  type Form,
+  type FormDetail,
+  type FormDraft,
+  type FormContent,
+  type FormStats,
+  type FormUpdate,
+  type ListParams,
 } from "../types/form";
 
 /** Minutes/hours/days ago as an ISO string, to exercise `timeAgo`. */
@@ -124,12 +126,21 @@ const SEED: Form[] = [
 
 let forms: Form[] = [...SEED];
 
+/** The part of a form the list never carries. Keyed by form id. */
+type DraftContent = Pick<FormDetail, "theme" | "settings" | "questions">;
+
+const EMPTY_CONTENT: DraftContent = {
+  theme: "modern",
+  settings: DEFAULT_SETTINGS,
+  questions: [],
+};
+
 /**
- * `Form` is the list-level summary and carries no questions, so a created
- * draft's blocks are parked here until the builder has somewhere to read them
- * from. The seed forms have no entry — they're summaries, not real drafts.
+ * `Form` is the list-level summary and carries no questions, so the builder's
+ * content is parked here. Seed forms have no entry until one is opened — they
+ * are summaries, not real drafts — and fall back to `EMPTY_CONTENT`.
  */
-const questionsByForm = new Map<string, Question[]>();
+const contentByForm = new Map<string, DraftContent>();
 
 /** Fake network latency, so the loading skeleton is actually visible. */
 const delay = <T>(value: T, ms = 250): Promise<T> =>
@@ -203,17 +214,62 @@ export const mockFormApi = {
       updatedAt: new Date().toISOString(),
     };
 
-    questionsByForm.set(id, draft.questions);
+    contentByForm.set(id, {
+      theme: draft.theme ?? "modern",
+      settings: draft.settings ?? DEFAULT_SETTINGS,
+      questions: draft.questions,
+    });
     forms = [form, ...forms];
     return delay(form);
   },
 
-  /** The questions `create` stored, for the builder to pick up. */
-  questions: (id: string) => delay(questionsByForm.get(id) ?? []),
+  get: (id: string): Promise<FormDetail> => {
+    const form = forms.find((f) => f.id === id);
+    if (!form) return Promise.reject(new Error("Form not found"));
+    return delay({ ...form, ...(contentByForm.get(id) ?? EMPTY_CONTENT) });
+  },
+
+  /** The builder's autosave: content only, so counters and status survive. */
+  saveDraft: (id: string, payload: FormContent): Promise<FormDetail> => {
+    const form = forms.find((f) => f.id === id);
+    if (!form) return Promise.reject(new Error("Form not found"));
+
+    const updated: Form = {
+      ...form,
+      title: payload.title,
+      description: payload.description,
+      updatedAt: new Date().toISOString(),
+    };
+    forms = forms.map((f) => (f.id === id ? updated : f));
+
+    const content: DraftContent = {
+      theme: payload.theme,
+      settings: payload.settings,
+      questions: payload.questions,
+    };
+    contentByForm.set(id, content);
+    return delay({ ...updated, ...content });
+  },
+
+  publish: (id: string, publish: boolean) => {
+    const form = forms.find((f) => f.id === id);
+    if (!form) return Promise.reject(new Error("Form not found"));
+
+    const updated: Form = {
+      ...form,
+      status: publish ? "published" : "draft",
+      // Publishing is what mints the public URL, so a form that never went
+      // live may not have one yet.
+      slug: form.slug || `${slugify(form.title)}-${id.slice(2)}`,
+      updatedAt: new Date().toISOString(),
+    };
+    forms = forms.map((f) => (f.id === id ? updated : f));
+    return delay(updated);
+  },
 
   remove: (id: string) => {
     forms = forms.filter((f) => f.id !== id);
-    questionsByForm.delete(id);
+    contentByForm.delete(id);
     return delay(undefined);
   },
 
@@ -233,6 +289,8 @@ export const mockFormApi = {
       views: 0,
       updatedAt: new Date().toISOString(),
     };
+    const content = contentByForm.get(id);
+    if (content) contentByForm.set(copy.id, structuredClone(content));
     forms = [copy, ...forms];
     return delay(copy);
   },

@@ -223,7 +223,6 @@ export function createField(type: QuestionType): Question {
       min: null,
       max: null,
       pattern: "",
-      message: "",
     },
   };
 }
