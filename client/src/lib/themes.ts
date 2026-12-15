@@ -5,11 +5,13 @@ import type { FormTheme } from "../types/form";
  * style of the decorative panel beside the questions. `settings.primaryColor`
  * overrides `accent` when set.
  */
+/** Which generative pattern `FormArtPanel` draws. */
+export type ThemeArt = "arcs" | "fans" | "grid" | "waves" | "scatter";
+
 export type ThemeDef = {
   label: string;
   accent: string;
-  /** Which generative pattern `FormArtPanel` draws. */
-  art: "arcs" | "fans" | "grid" | "waves" | "scatter";
+  art: ThemeArt;
   /** CSS gradient for the picker swatch. */
   preview: string;
 };

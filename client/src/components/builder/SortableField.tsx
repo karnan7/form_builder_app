@@ -38,8 +38,14 @@ export function SortableField({
   onDuplicate,
   onDelete,
 }: Readonly<SortableFieldProps>) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: field.id });
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: field.id });
   const def = FIELD_DEFS[field.type];
 
   return (

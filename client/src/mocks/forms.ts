@@ -17,6 +17,7 @@ import {
   type FormStats,
   type FormUpdate,
   type ListParams,
+  type PublicForm,
 } from "../types/form";
 
 /** Minutes/hours/days ago as an ISO string, to exercise `timeAgo`. */
@@ -167,6 +168,17 @@ const slugify = (title: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
+/** Slug lookup shared with the responses mock. */
+export const findPublished = (slug: string) =>
+  forms.find((f) => f.slug === slug && f.status === "published");
+
+/** A submission bumps the owner's counter, so the dashboard stats move. */
+export const countResponse = (id: string) => {
+  forms = forms.map((f) =>
+    f.id === id ? { ...f, responseCount: (f.responseCount ?? 0) + 1 } : f,
+  );
+};
+
 const matchesSearch = (form: Form, search: string) => {
   if (!search) return true;
   const q = search.toLowerCase();
@@ -183,6 +195,20 @@ export const mockFormApi = {
         .filter((f) => matchesFilter(f, filter) && matchesSearch(f, search))
         .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     ),
+
+  /** Published forms only: an unpublished one must read as "not found". */
+  getPublic: (slug: string): Promise<PublicForm> => {
+    const form = findPublished(slug);
+    if (!form) return Promise.reject(new Error("Form not available"));
+
+    const content = contentByForm.get(form.id) ?? EMPTY_CONTENT;
+    return delay({
+      slug: form.slug,
+      title: form.title,
+      description: form.description,
+      ...content,
+    });
+  },
 
   stats: (): Promise<FormStats> => {
     const active = forms.filter((f) => !f.isArchived);

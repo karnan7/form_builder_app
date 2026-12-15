@@ -154,6 +154,38 @@ export type FormContent = Pick<
 >;
 
 /**
+ * What a respondent receives. Content plus the slug — never the status, the
+ * owner or the counters.
+ */
+export type PublicForm = FormContent & Pick<Form, "slug">;
+
+/** One answered question inside a submission. */
+export type ResponseAnswer = {
+  questionId: string;
+  value: AnswerValue;
+};
+
+/** The body posted when someone submits a public form. */
+export type ResponseSubmission = {
+  /** An array, not a map: order is the form's order, and it maps to a table. */
+  answers: ResponseAnswer[];
+  /** Seconds between opening the form and submitting it. */
+  completionTime: number;
+  /** Only present when the form has `collectEmail` on. */
+  email?: string;
+};
+
+/** What `FormView` hands up; the page adds the timing. */
+export type FormSubmitPayload = Pick<ResponseSubmission, "answers" | "email">;
+
+/** A stored submission. */
+export type FormResponse = ResponseSubmission & {
+  id: string;
+  formId: string;
+  submittedAt: string;
+};
+
+/**
  * Creating a form. Same content, except the server fills in `theme` and
  * `settings` when they're omitted — a blank form and most templates say
  * nothing about either.

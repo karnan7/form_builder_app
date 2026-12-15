@@ -13,6 +13,7 @@ const Templates = lazy(() => import("./pages/Templates"));
 const Settings = lazy(() => import("./pages/Settings"));
 const MyForms = lazy(() => import("./pages/MyForms"));
 const Builder = lazy(() => import("./pages/Builder"));
+const PublicForm = lazy(() => import("./pages/PublicForm"));
 
 function App() {
   return (
@@ -23,6 +24,9 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
         </Route>
+        {/* Neither guard: a stranger and a signed-in user both just fill it in. */}
+        <Route path="/f/:slug" element={<PublicForm />} />
+
         <Route element={<ProtectedRoute />}>
           {/* Full-screen: the builder has its own chrome, not the dashboard shell. */}
           <Route path="/builder/:id" element={<Builder />} />

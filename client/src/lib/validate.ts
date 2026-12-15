@@ -40,6 +40,12 @@ const patternError = (pattern: string, text: string) => {
   }
 };
 
+/** The respondent's own email, asked for when `settings.collectEmail` is on. */
+export function validateEmail(value: string): string | null {
+  if (!value.trim()) return "Email is required";
+  return EMAIL.test(value.trim()) ? null : "Please enter a valid email address";
+}
+
 /** One answer's first failing rule, or null when it passes. */
 export function validateField(field: Question, value: AnswerValue): string | null {
   if (isEmpty(value)) return field.required ? `${field.label} is required` : null;

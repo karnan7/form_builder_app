@@ -6,6 +6,7 @@ import type {
   FormStats,
   FormUpdate,
   ListParams,
+  PublicForm,
 } from "../types/form";
 import { api } from "../lib/api";
 import { mockFormApi } from "../mocks/forms";
@@ -27,6 +28,11 @@ export const formApi = {
   /** The builder's load: the summary plus questions, theme and settings. */
   get: (id: string) =>
     USE_MOCKS ? mockFormApi.get(id) : api.get<FormDetail>(`/forms/${id}`),
+  /** Unauthenticated read for `/f/:slug`. Rejects unless the form is live. */
+  getPublic: (slug: string) =>
+    USE_MOCKS
+      ? mockFormApi.getPublic(slug)
+      : api.get<PublicForm>(`/public/forms/${slug}`),
   /** Blank forms and templates both land here: the body is the whole draft. */
   create: (draft: FormDraft) =>
     USE_MOCKS ? mockFormApi.create(draft) : api.post<Form>("/forms", draft),
