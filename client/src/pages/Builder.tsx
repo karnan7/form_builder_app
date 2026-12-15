@@ -25,6 +25,7 @@ import {
   Share2,
   Globe,
   Layers,
+  Plus,
   Settings2,
   Check,
   Loader2,
@@ -78,7 +79,9 @@ export default function Builder() {
   } = useHistoryState<FormDetail | null>(null);
 
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"build" | "design">("build");
+  // Stands in for whichever side rail is hidden at the current width: the
+  // palette below lg, the settings panel below xl.
+  const [tab, setTab] = useState<"build" | "fields" | "design">("build");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("saved");
@@ -110,10 +113,12 @@ export default function Builder() {
             title: "Untitled form",
             questions: [],
           });
+          // After each await, checks active in case the user left.
           if (!active) return;
           const detail = await formApi.get(created.id);
           if (!active) return;
           formIdRef.current = detail.id;
+          // reset makes the loaded form the start of history
           reset(detail);
           // Replace so Back doesn't land here and create a second form.
           void navigate(`/builder/${detail.id}`, { replace: true });
@@ -256,6 +261,7 @@ export default function Builder() {
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveDrag(null);
     if (!over || !form) return;
+    console.log("over", over);
 
     const data: unknown = active.data.current;
     if (isPaletteDrag(data)) {
@@ -267,6 +273,7 @@ export default function Builder() {
       return;
     }
 
+    // Reordering an existing field: if it was dropped on itself, nothing happens. Otherwise the code finds both positions and moves the field. This goes through patchQuestions, so reordering is undoable.
     if (active.id === over.id) return;
     patchQuestions((questions) => {
       const from = questions.findIndex((q) => q.id === active.id);
@@ -324,7 +331,8 @@ export default function Builder() {
     }
   };
 
-  if (loading || !form) return <PageLoader label="Loading builder…" fullScreen />;
+  if (loading || !form)
+    return <PageLoader label="Loading builder…" fullScreen />;
 
   const published = form.status === "published";
   const accent = resolveAccent(form.theme, form.settings.primaryColor);
@@ -379,7 +387,7 @@ export default function Builder() {
             <Redo2 className="h-4.5 w-4.5" />
           </Button>
 
-          <div className="mx-1 hidden h-6 w-px bg-[var(--border)] sm:block" />
+          <div className="mx-1 hidden h-6 w-px bg-(--border) sm:block" />
 
           <Button
             variant="ghost"
@@ -399,7 +407,11 @@ export default function Builder() {
           >
             <BarChart3 className="h-4.5 w-4.5" />
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => setPreview(true)}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setPreview(true)}
+          >
             <Eye className="h-4 w-4" />
             <span className="hidden sm:inline">Preview</span>
           </Button>
@@ -429,7 +441,7 @@ export default function Builder() {
         collisionDetection={closestCenter}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
-        onDragCancel={() => setActiveDrag(null)}
+        onDragCancel={() => setActiveDrag(null)} // Pressing Escape mid-drag runs onDragCancel
       >
         <div className="flex min-h-0 flex-1">
           <aside className="hidden w-64 shrink-0 overflow-y-auto border-r border-default bg-surface p-4 lg:block">
@@ -439,7 +451,7 @@ export default function Builder() {
 
           <main className="min-w-0 flex-1 overflow-y-auto">
             <div className="mx-auto max-w-2xl px-4 py-8">
-              {/* The side rails are hidden below lg, so small screens tab instead. */}
+              {/* Each tab covers a rail that isn't on screen at this width. */}
               <div className="mb-4 flex gap-1 rounded-xl bg-surface-2 p-1 xl:hidden">
                 <TabButton
                   active={tab === "build"}
@@ -447,6 +459,14 @@ export default function Builder() {
                   icon={Layers}
                 >
                   Build
+                </TabButton>
+                <TabButton
+                  active={tab === "fields"}
+                  onClick={() => setTab("fields")}
+                  icon={Plus}
+                  className="lg:hidden"
+                >
+                  Fields
                 </TabButton>
                 <TabButton
                   active={tab === "design"}
@@ -457,7 +477,13 @@ export default function Builder() {
                 </TabButton>
               </div>
 
-              <div className={cn(tab === "design" && "hidden xl:block")}>
+              {/* The canvas also stands in for a tab whose rail is visible. */}
+              <div
+                className={cn(
+                  tab === "fields" && "hidden lg:block",
+                  tab === "design" && "hidden xl:block",
+                )}
+              >
                 <div className="mb-5 rounded-2xl border border-default bg-surface p-5">
                   <input
                     value={form.title}
@@ -504,7 +530,7 @@ export default function Builder() {
                     <EmptyState
                       icon={FileQuestion}
                       title="Your form is empty"
-                      description="Add fields from the left, or drag them onto the canvas."
+                      description="Add fields from the palette, or drag them onto the canvas."
                       action={
                         <Button onClick={() => addField("short_text")}>
                           Add a field
@@ -514,6 +540,18 @@ export default function Builder() {
                   )}
                 </CanvasDropArea>
               </div>
+
+              {tab === "fields" && (
+                <div className="lg:hidden">
+                  <FieldPalette
+                    onAdd={(type) => {
+                      addField(type);
+                      // Jump back so the new field is visible where it landed.
+                      setTab("build");
+                    }}
+                  />
+                </div>
+              )}
 
               {tab === "design" && (
                 <div className="xl:hidden">
@@ -602,6 +640,7 @@ type TabButtonProps = {
   onClick: () => void;
   icon: React.ComponentType<{ className?: string }>;
   children: React.ReactNode;
+  className?: string;
 };
 
 function TabButton({
@@ -609,6 +648,7 @@ function TabButton({
   onClick,
   icon: Icon,
   children,
+  className,
 }: Readonly<TabButtonProps>) {
   return (
     <button
@@ -617,6 +657,7 @@ function TabButton({
       className={cn(
         "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition",
         active ? "bg-surface text-fg shadow-soft" : "text-muted",
+        className,
       )}
     >
       <Icon className="h-4 w-4" /> {children}
