@@ -2,11 +2,26 @@ import { useCallback, useState } from "react";
 
 const MAX_HISTORY = 100;
 
+/** Two `set`s this close together, on the same `key`, become one undo step. */
+const COALESCE_MS = 600;
+
+/**
+ * Identifies *what* was edited, so a run of keystrokes in one input collapses
+ * into a single entry. `at` comes from the caller: reading the clock inside a
+ * state updater would make it impure.
+ */
+export type EditTag = { key: string; at: number };
+
 type HistoryState<T> = {
   state: T;
   /** Pushes a history entry. Accepts a value or an updater fn, like `setState`. */
-  set: (next: T | ((prev: T) => T)) => void;
-  /** Replaces the value *without* a history entry — use it when loading. */
+  set: (next: T | ((prev: T) => T), edit?: EditTag) => void;
+  /**
+   * Updates the value *without* touching history. For changes that came from
+   * the server and so can't be undone — undoing them would only lie about it.
+   */
+  replace: (next: T | ((prev: T) => T)) => void;
+  /** Replaces the value and clears history — use it when loading. */
   reset: (value: T) => void;
   undo: () => void;
   redo: () => void;
@@ -15,28 +30,57 @@ type HistoryState<T> = {
 };
 
 /** The stacks live in state, so every transition below can stay pure. */
-type Timeline<T> = { past: T[]; present: T; future: T[] };
+type Timeline<T> = {
+  past: T[];
+  present: T;
+  future: T[];
+  /** What produced the current `present`, for coalescing the next `set`. */
+  lastEdit: EditTag | null;
+};
 
 const fresh = <T>(present: T): Timeline<T> => ({
   past: [],
   present,
   future: [],
+  lastEdit: null,
 });
+
+const resolve = <T>(next: T | ((prev: T) => T), present: T) =>
+  typeof next === "function" ? (next as (prev: T) => T)(present) : next;
 
 function applySet<T>(
   timeline: Timeline<T>,
   next: T | ((prev: T) => T),
+  edit?: EditTag,
 ): Timeline<T> {
-  const { past, present } = timeline;
-  const value =
-    typeof next === "function" ? (next as (prev: T) => T)(present) : next;
+  const { past, present, lastEdit } = timeline;
+  const value = resolve(next, present);
   if (value === present) return timeline;
 
+  const merge =
+    edit !== undefined &&
+    lastEdit !== null &&
+    lastEdit.key === edit.key &&
+    edit.at - lastEdit.at <= COALESCE_MS;
+
   return {
-    past: [...past, present].slice(-MAX_HISTORY),
+    // Merging leaves `past` alone: its top is already the pre-typing value.
+    past: merge ? past : [...past, present].slice(-MAX_HISTORY),
     present: value,
     future: [],
+    lastEdit: edit ?? null,
   };
+}
+
+/** No history entry, and no merging into the previous one either. */
+function applyReplace<T>(
+  timeline: Timeline<T>,
+  next: T | ((prev: T) => T),
+): Timeline<T> {
+  const value = resolve(next, timeline.present);
+  if (value === timeline.present) return timeline;
+
+  return { ...timeline, present: value, lastEdit: null };
 }
 
 function applyUndo<T>(timeline: Timeline<T>): Timeline<T> {
@@ -47,6 +91,9 @@ function applyUndo<T>(timeline: Timeline<T>): Timeline<T> {
     past: past.slice(0, -1), // past without its last item
     present: past.at(-1) as T, // the last past item becomes present
     future: [present, ...future], // old present goes to the front of future
+    // Cleared so the next keystroke starts a fresh entry rather than merging
+    // into the step we just restored.
+    lastEdit: null,
   };
 }
 
@@ -58,6 +105,7 @@ function applyRedo<T>(timeline: Timeline<T>): Timeline<T> {
     past: [...past, present],
     present: future[0],
     future: future.slice(1),
+    lastEdit: null,
   };
 }
 
@@ -73,19 +121,27 @@ export function useHistoryState<T>(initial: T): HistoryState<T> {
   const [timeline, setTimeline] = useState<Timeline<T>>(() => fresh(initial));
 
   const set = useCallback(
+    (next: T | ((prev: T) => T), edit?: EditTag) =>
+      setTimeline((current) => applySet(current, next, edit)),
+    [],
+  );
+
+  const replace = useCallback(
     (next: T | ((prev: T) => T)) =>
-      setTimeline((current) => applySet(current, next)),
+      setTimeline((current) => applyReplace(current, next)),
     [],
   );
 
   const undo = useCallback(() => setTimeline(applyUndo), []);
   const redo = useCallback(() => setTimeline(applyRedo), []);
   const reset = useCallback((value: T) => setTimeline(fresh(value)), []);
-  // set: "the user made a change." It records history.
-  // reset: "start fresh from here." It clears history.
+  // set:     "the user made a change."     Records history.
+  // replace: "this came from the server."  No history entry.
+  // reset:   "start fresh from here."      Clears history.
   return {
     state: timeline.present,
     set,
+    replace,
     reset,
     undo,
     redo,

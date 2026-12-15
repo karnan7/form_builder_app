@@ -40,7 +40,7 @@ import type {
   QuestionType,
 } from "../types/form";
 import { formApi } from "../services/formApi";
-import { useHistoryState } from "../hooks/useHistoryState";
+import { useHistoryState, type EditTag } from "../hooks/useHistoryState";
 import { useDebounce } from "../hooks/useDebounce";
 import { createField, FIELD_DEFS } from "../lib/fieldTypes";
 import { resolveAccent } from "../lib/themes";
@@ -71,6 +71,7 @@ export default function Builder() {
   const {
     state: form,
     set: setForm,
+    replace: replaceForm,
     reset,
     undo,
     redo,
@@ -174,19 +175,28 @@ export default function Builder() {
 
   const markDirty = useCallback(() => setSaveState("dirty"), []);
 
-  /** Every content edit goes through here so history and autosave stay in step. */
+  /**
+   * Every content edit goes through here so history and autosave stay in step.
+   * The patched keys double as the coalesce tag, so a run of keystrokes in one
+   * input is a single undo step while a jump to another input starts a new one.
+   */
   const patchForm = useCallback(
     (patch: Partial<FormDetail>) => {
-      setForm((prev) => (prev ? { ...prev, ...patch } : prev));
+      setForm((prev) => (prev ? { ...prev, ...patch } : prev), {
+        key: Object.keys(patch).join(","),
+        at: Date.now(),
+      });
       markDirty();
     },
     [setForm, markDirty],
   );
 
+  /** `edit` is omitted by structural changes: those are never one step. */
   const patchQuestions = useCallback(
-    (update: (questions: Question[]) => Question[]) => {
-      setForm((prev) =>
-        prev ? { ...prev, questions: update(prev.questions) } : prev,
+    (update: (questions: Question[]) => Question[], edit?: EditTag) => {
+      setForm(
+        (prev) => (prev ? { ...prev, questions: update(prev.questions) } : prev),
+        edit,
       );
       markDirty();
     },
@@ -210,8 +220,9 @@ export default function Builder() {
 
   const updateField = useCallback(
     (updated: Question) => {
-      patchQuestions((questions) =>
-        questions.map((q) => (q.id === updated.id ? updated : q)),
+      patchQuestions(
+        (questions) => questions.map((q) => (q.id === updated.id ? updated : q)),
+        { key: `field:${updated.id}`, at: Date.now() },
       );
     },
     [patchQuestions],
@@ -283,6 +294,20 @@ export default function Builder() {
     });
   };
 
+  // Guarded: a no-op undo must not mark the form dirty, or the indicator would
+  // sit on "Unsaved" with nothing left to change and so nothing to save.
+  const handleUndo = useCallback(() => {
+    if (!canUndo) return;
+    undo();
+    markDirty();
+  }, [canUndo, undo, markDirty]);
+
+  const handleRedo = useCallback(() => {
+    if (!canRedo) return;
+    redo();
+    markDirty();
+  }, [canRedo, redo, markDirty]);
+
   // ----- Keyboard shortcuts -----
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -292,12 +317,10 @@ export default function Builder() {
 
       if (key === "z" && !e.shiftKey) {
         e.preventDefault();
-        undo();
-        markDirty();
+        handleUndo();
       } else if (key === "y" || (key === "z" && e.shiftKey)) {
         e.preventDefault();
-        redo();
-        markDirty();
+        handleRedo();
       } else if (key === "p") {
         e.preventDefault();
         setPreview(true);
@@ -306,7 +329,7 @@ export default function Builder() {
 
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [undo, redo, markDirty]);
+  }, [handleUndo, handleRedo]);
 
   const togglePublish = async () => {
     if (!form || !formIdRef.current) return;
@@ -316,9 +339,11 @@ export default function Builder() {
         formIdRef.current,
         form.status !== "published",
       );
+      // `replace`, not `set`: the server owns status and slug, so a Ctrl+Z
+      // afterwards would flip the button back while the form stayed live.
       // No save-skip here on purpose: `saveDraft` never sends status or slug,
       // so letting the autosave run flushes any edit made just before publish.
-      setForm((prev) =>
+      replaceForm((prev) =>
         prev ? { ...prev, status: updated.status, slug: updated.slug } : prev,
       );
       const live = updated.status === "published";
@@ -364,10 +389,7 @@ export default function Builder() {
             variant="ghost"
             size="icon"
             disabled={!canUndo}
-            onClick={() => {
-              undo();
-              markDirty();
-            }}
+            onClick={handleUndo}
             aria-label="Undo"
             title="Undo (⌘Z)"
           >
@@ -377,10 +399,7 @@ export default function Builder() {
             variant="ghost"
             size="icon"
             disabled={!canRedo}
-            onClick={() => {
-              redo();
-              markDirty();
-            }}
+            onClick={handleRedo}
             aria-label="Redo"
             title="Redo (⌘⇧Z)"
           >
