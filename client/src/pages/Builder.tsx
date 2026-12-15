@@ -195,7 +195,8 @@ export default function Builder() {
   const patchQuestions = useCallback(
     (update: (questions: Question[]) => Question[], edit?: EditTag) => {
       setForm(
-        (prev) => (prev ? { ...prev, questions: update(prev.questions) } : prev),
+        (prev) =>
+          prev ? { ...prev, questions: update(prev.questions) } : prev,
         edit,
       );
       markDirty();
@@ -221,7 +222,8 @@ export default function Builder() {
   const updateField = useCallback(
     (updated: Question) => {
       patchQuestions(
-        (questions) => questions.map((q) => (q.id === updated.id ? updated : q)),
+        (questions) =>
+          questions.map((q) => (q.id === updated.id ? updated : q)),
         { key: `field:${updated.id}`, at: Date.now() },
       );
     },
@@ -272,7 +274,6 @@ export default function Builder() {
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveDrag(null);
     if (!over || !form) return;
-    console.log("over", over);
 
     const data: unknown = active.data.current;
     if (isPaletteDrag(data)) {

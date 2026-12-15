@@ -148,7 +148,7 @@ export function FormView({
                 setEmail(e.target.value);
                 clearError(EMAIL_KEY);
               }}
-              className="w-full rounded-lg border border-current/20 bg-transparent px-3.5 py-2.5 text-sm outline-none transition-all duration-200 placeholder:text-current placeholder:opacity-45 focus:border-[var(--accent)]"
+              className="w-full rounded-lg border border-current/20 bg-transparent px-3.5 py-2.5 text-sm outline-none transition-all duration-200 placeholder:text-current placeholder:opacity-45 focus:border-(--accent)"
               style={{ ["--accent" as string]: accent }}
             />
             {shownErrors[EMAIL_KEY] && (
