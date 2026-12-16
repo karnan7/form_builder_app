@@ -15,4 +15,6 @@ export const responseApi = {
     USE_MOCKS
       ? mockResponseApi.list(formId)
       : api.get<FormResponse[]>(`/forms/${formId}/responses`),
+  remove: (id: string) =>
+    USE_MOCKS ? mockResponseApi.remove(id) : api.delete(`/responses/${id}`),
 };

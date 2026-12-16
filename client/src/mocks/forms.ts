@@ -18,7 +18,10 @@ import {
   type FormUpdate,
   type ListParams,
   type PublicForm,
+  type Question,
+  type QuestionType,
 } from "../types/form";
+import { createField, createOption } from "../lib/fieldTypes";
 
 /** Minutes/hours/days ago as an ISO string, to exercise `timeAgo`. */
 const ago = (minutes: number) =>
@@ -34,7 +37,8 @@ const SEED: Form[] = [
     slug: "customer-satisfaction-survey",
     isFavorite: true,
     isArchived: false,
-    responseCount: 342,
+    // Matches the seeded submissions in `mocks/responses.ts`.
+    responseCount: 12,
     views: 1218,
     updatedAt: ago(14),
   },
@@ -136,12 +140,46 @@ const EMPTY_CONTENT: DraftContent = {
   questions: [],
 };
 
+/** Fixed ids, so the seeded responses can refer to these questions. */
+const seedField = (
+  id: string,
+  type: QuestionType,
+  label: string,
+  options: string[] = [],
+): Question => ({
+  ...createField(type),
+  id,
+  label,
+  options: options.map((o) => createOption(o)),
+});
+
+export const SEED_QUESTIONS: Question[] = [
+  seedField("q_name", "short_text", "Your name"),
+  seedField("q_rating", "rating", "How would you rate us overall?"),
+  seedField("q_recommend", "radio", "Would you recommend us?", [
+    "Definitely",
+    "Maybe",
+    "No",
+  ]),
+  seedField("q_features", "checkbox", "Which features do you use?", [
+    "Builder",
+    "Analytics",
+    "Templates",
+    "Integrations",
+  ]),
+  seedField("q_comments", "long_text", "Anything else you'd like to share?"),
+];
+
 /**
  * `Form` is the list-level summary and carries no questions, so the builder's
- * content is parked here. Seed forms have no entry until one is opened — they
- * are summaries, not real drafts — and fall back to `EMPTY_CONTENT`.
+ * content is parked here. Most seed forms have no entry — they are summaries,
+ * not real drafts — and fall back to `EMPTY_CONTENT`.
  */
-const contentByForm = new Map<string, DraftContent>();
+const contentByForm = new Map<string, DraftContent>([
+  // One seeded form carries real questions, so the builder, the public page
+  // and the Responses table all have something to show before you build one.
+  ["f_01", { theme: "modern", settings: DEFAULT_SETTINGS, questions: SEED_QUESTIONS }],
+]);
 
 /** Fake network latency, so the loading skeleton is actually visible. */
 const delay = <T>(value: T, ms = 250): Promise<T> =>

@@ -14,6 +14,7 @@ const Settings = lazy(() => import("./pages/Settings"));
 const MyForms = lazy(() => import("./pages/MyForms"));
 const Builder = lazy(() => import("./pages/Builder"));
 const PublicForm = lazy(() => import("./pages/PublicForm"));
+const Responses = lazy(() => import("./pages/Responses"));
 
 function App() {
   return (
@@ -35,6 +36,7 @@ function App() {
             <Route path="/templates" element={<Templates />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/forms" element={<MyForms />} />
+            <Route path="/forms/:id/responses" element={<Responses />} />
           </Route>
         </Route>
 
