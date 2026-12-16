@@ -51,7 +51,11 @@ export function FieldRenderer({
 
   const choiceClass = (active: boolean) =>
     cn(
-      "flex cursor-pointer items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm transition-all duration-150",
+      // `relative` is load-bearing: the real input inside is `sr-only`, which
+      // is `position: absolute`. Without a positioned ancestor it resolves to
+      // the initial containing block, escapes every `overflow` clip above it,
+      // and stretches the document's scroll height.
+      "relative flex cursor-pointer items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm transition-all duration-150",
       active
         ? "border-[var(--accent)] shadow-[0_0_0_2.5px_var(--accent-ring)]"
         : "border-current/20 shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-current/40",

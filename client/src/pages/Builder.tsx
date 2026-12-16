@@ -364,7 +364,7 @@ export default function Builder() {
   const accent = resolveAccent(form.theme, form.settings.primaryColor);
 
   return (
-    <div className="flex h-screen flex-col bg-app">
+    <div className="flex h-dvh flex-col overflow-hidden bg-app">
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-default bg-surface px-3 lg:px-4">
         <Button
           variant="ghost"
@@ -464,12 +464,12 @@ export default function Builder() {
         onDragCancel={() => setActiveDrag(null)} // Pressing Escape mid-drag runs onDragCancel
       >
         <div className="flex min-h-0 flex-1">
-          <aside className="hidden w-64 shrink-0 overflow-y-auto border-r border-default bg-surface p-4 lg:block">
+          <aside className="hidden w-64 shrink-0 overflow-y-auto scrollbar-thin border-r border-default bg-surface p-4 lg:block">
             <p className="mb-3 text-sm font-semibold text-fg">Add fields</p>
             <FieldPalette onAdd={(type) => addField(type)} />
           </aside>
 
-          <main className="min-w-0 flex-1 overflow-y-auto">
+          <main className="min-w-0 flex-1 overflow-y-auto scrollbar-thin">
             <div className="mx-auto max-w-2xl px-4 py-8">
               {/* Each tab covers a rail that isn't on screen at this width. */}
               <div className="mb-4 flex gap-1 rounded-xl bg-surface-2 p-1 xl:hidden">
@@ -581,7 +581,7 @@ export default function Builder() {
             </div>
           </main>
 
-          <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-default bg-surface p-5 xl:block">
+          <aside className="hidden w-80 shrink-0 overflow-y-auto scrollbar-thin border-l border-default bg-surface p-5 xl:block">
             <SettingsPanel form={form} onChange={patchForm} />
           </aside>
         </div>
