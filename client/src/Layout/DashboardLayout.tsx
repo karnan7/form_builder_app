@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router";
 import { cn } from "../lib/utils";
+import { FLAGS } from "../lib/flags";
 import { Logo } from "../components/Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import ProfileMenu from "../components/dashboard/ProfileMenu";
@@ -24,7 +25,10 @@ import { PageLoader } from "../components/ui/Feedback";
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/forms", label: "My Forms", icon: FolderOpen },
-  { to: "/insights", label: "Insights", icon: Sparkles },
+  // Spread rather than filtered, so a flagged-off entry never reaches the rail.
+  ...(FLAGS.insights
+    ? [{ to: "/insights", label: "Insights", icon: Sparkles }]
+    : []),
   { to: "/inbox", label: "Inbox", icon: Inbox },
   { to: "/templates", label: "Templates", icon: LayoutTemplate },
   { to: "/settings", label: "Settings", icon: Settings },

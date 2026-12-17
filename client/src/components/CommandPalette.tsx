@@ -25,6 +25,7 @@ import {
 import { useNavigate } from "react-router";
 import { createPortal } from "react-dom";
 import { cn } from "../lib/utils";
+import { FLAGS } from "../lib/flags";
 
 type FormSummary = {
   id: string;
@@ -62,7 +63,16 @@ const STATIC_ACTIONS: StaticAction[] = [
     icon: Sparkles,
     to: "/builder/new?ai=1",
   },
-  { id: "insights", label: "View Insights", icon: BarChart3, to: "/insights" },
+  ...(FLAGS.insights
+    ? [
+        {
+          id: "insights",
+          label: "View Insights",
+          icon: BarChart3,
+          to: "/insights",
+        },
+      ]
+    : []),
   { id: "inbox", label: "Open Inbox", icon: Inbox, to: "/inbox" },
   {
     id: "templates",

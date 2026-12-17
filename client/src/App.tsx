@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes } from "react-router";
 import { lazy, Suspense } from "react";
 
+import { FLAGS } from "./lib/flags";
+
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import { GuestRoute, ProtectedRoute } from "./components/auth/RouteGuards";
@@ -15,6 +17,7 @@ const MyForms = lazy(() => import("./pages/MyForms"));
 const Builder = lazy(() => import("./pages/Builder"));
 const PublicForm = lazy(() => import("./pages/PublicForm"));
 const Responses = lazy(() => import("./pages/Responses"));
+const Insights = lazy(() => import("./pages/Insights"));
 
 function App() {
   return (
@@ -37,6 +40,10 @@ function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/forms" element={<MyForms />} />
             <Route path="/forms/:id/responses" element={<Responses />} />
+            {/* Flagged off: the path falls through to NotFound, same as a typo. */}
+            {FLAGS.insights && (
+              <Route path="/insights" element={<Insights />} />
+            )}
           </Route>
         </Route>
 
