@@ -25,9 +25,7 @@ const Register = () => {
     setSubmitting(true);
     try {
       const user = await signup(values);
-      toast.success(
-        `Welcome to Timely Forms AI, ${user.name.split(" ")[0]}! 🎉`,
-      );
+      toast.success(`Welcome to FormNest AI, ${user.name.split(" ")[0]}! 🎉`);
       await navigate("/dashboard", { replace: true });
     } catch (err) {
       toast.error(getErrorMessage(err));
