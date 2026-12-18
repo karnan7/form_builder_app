@@ -284,7 +284,11 @@ export async function changePassword(
  */
 export async function forgotPassword(email: string): Promise<void> {
   const record = await authRepository.findAuthRecordByEmail(email);
-  if (!record) return;
+
+  const isDemo =
+    !!env.demoEmail && record?.email.toLowerCase() === env.demoEmail;
+
+  if (!record || isDemo) return;
 
   const token = randomToken();
 
