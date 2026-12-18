@@ -23,8 +23,10 @@ type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 // ---------------------------------------------------------------------------
 // Configuration
 // ---------------------------------------------------------------------------
+// Matches the server's default PORT. Only a dev convenience — a production
+// build with VITE_API_URL unset would otherwise ship pointing at localhost.
 const BASE_URL: string =
-  import.meta.env.VITE_API_URL ?? "http://localhost:5000/api";
+  import.meta.env.VITE_API_URL ?? "http://localhost:8000/api";
 const TIMEOUT_MS = 15_000;
 
 // ---------------------------------------------------------------------------
