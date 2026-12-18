@@ -1,15 +1,7 @@
 import { env, isProd } from "../config/env.ts";
 
-/**
- * Outbound email, as a seam rather than an implementation.
- *
- * There is no transport wired up yet, so in development the link is written to
- * the console — enough to click through the whole reset flow — and in
- * production this refuses rather than pretending to have sent something.
- *
- * Swapping in a real provider means replacing the body of `deliver` below and
- * nothing else.
- */
+const RESEND_ENDPOINT = "https://api.resend.com/emails";
+const SEND_TIMEOUT_MS = 10_000;
 
 type Email = {
   to: string;
@@ -18,15 +10,37 @@ type Email = {
 };
 
 const deliver = async ({ to, subject, text }: Email): Promise<void> => {
-  if (isProd) {
-    throw new Error(
-      "No email transport configured — set one up before enabling password reset in production",
+  if (!env.resend.apiKey) {
+    if (isProd) {
+      throw new Error(
+        "No email transport configured — set RESEND_API_KEY before enabling password reset in production",
+      );
+    }
+
+    console.log(
+      `\n[mailer] to: ${to}\n[mailer] subject: ${subject}\n${text}\n`,
     );
+    return;
   }
 
-  console.log(
-    `\n[mailer] to: ${to}\n[mailer] subject: ${subject}\n${text}\n`,
-  );
+  // Bounded, because this sits in the request path: an unresponsive provider
+  // would otherwise hold the connection until the client gives up.
+  const response = await fetch(RESEND_ENDPOINT, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.resend.apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ from: env.resend.from, to, subject, text }),
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+  });
+
+  if (!response.ok) {
+    // Read as text: an error body is usually JSON but a gateway failure is not,
+    // and a parse error here would hide the status that explains it.
+    const body = await response.text().catch(() => "");
+    throw new Error(`[mailer] resend returned ${response.status}: ${body}`);
+  }
 };
 
 export const sendPasswordResetEmail = async (input: {

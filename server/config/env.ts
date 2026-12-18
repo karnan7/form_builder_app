@@ -77,6 +77,14 @@ export const env = Object.freeze({
   // environments that have no demo account, which disables the guard.
   demoEmail: process.env.DEMO_EMAIL?.trim().toLowerCase() || "",
 
+  // No key means no transport: development logs the link instead, production
+  // refuses. `from` must be an address on a domain verified with Resend —
+  // onboarding@resend.dev works but only delivers to the account's own owner.
+  resend: {
+    apiKey: process.env.RESEND_API_KEY || "",
+    from: process.env.RESEND_FROM || "FormNest <onboarding@resend.dev>",
+  },
+
   gemini: {
     apiKey: process.env.GEMINI_API_KEY || "",
     model: process.env.GEMINI_MODEL || "gemini-2.0-flash",
