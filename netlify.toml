@@ -1,0 +1,30 @@
+# Netlify reads this from the repo root, then treats `base` as the working
+# directory for the build — client/ and server/ are separate pnpm workspaces,
+# so the build must not run at the root.
+[build]
+base = "client"
+command = "pnpm build"
+publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+  # Relative on purpose. The API is reached through the proxy below, so the
+  # browser only ever talks to this origin — which is what keeps the refresh
+  # cookie same-site instead of SameSite=None.
+  VITE_API_URL = "/api"
+  VITE_FEATURE_INSIGHTS = "false"
+
+# Must come before the SPA fallback: the first matching rule wins, and /* would
+# otherwise swallow every API call and answer it with index.html.
+[[redirects]]
+  from = "/api/*"
+  to = "https://form-builder-app-hket.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+# React Router owns the routes, so every unmatched path serves the shell.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
