@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// The unique index in db/schema.ts is on lower(email), so an email must already
+// The unique index in db/migrations/ is on lower(email), so an email must already
 // be normalized by the time it reaches the repository.
 // The format check is piped last on purpose: z.email().trim() would test the
 // raw, untrimmed string against the email pattern and reject it.

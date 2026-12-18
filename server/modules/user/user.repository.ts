@@ -75,7 +75,7 @@ export const updateUser = async (
  * Deletes the account and, by cascade, everything hanging off it: sessions and
  * password_resets reference users(id) ON DELETE CASCADE, forms do too, and
  * responses cascade from forms. So this single statement is the whole erasure —
- * see db/schema.ts. Nothing is left behind to sweep.
+ * see db/migrations/. Nothing is left behind to sweep.
  *
  * Returns whether a row went, so the service can answer without a preceding
  * SELECT.

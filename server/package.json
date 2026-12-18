@@ -7,8 +7,11 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "typecheck": "tsc --noEmit",
     "start": "node index.ts",
+    "start:prod": "node db/migrate.ts && node index.ts",
     "dev": "node --watch index.ts",
-    "db:push": "node db/schema.ts",
+    "db:migrate": "node db/migrate.ts",
+    "db:status": "node db/migrate.ts --status",
+    "db:new": "node db/new-migration.ts",
     "db:seed": "node db/seed.ts"
   },
   "keywords": [

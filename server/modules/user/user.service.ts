@@ -42,7 +42,7 @@ export async function updateProfile(
  * Deletes the account outright.
  *
  * No soft delete, no grace period, and no separate session revocation: the
- * cascade in db/schema.ts takes the sessions with the row, so every device is
+ * cascade in db/migrations/ takes the sessions with the row, so every device is
  * signed out as a side effect of the account ceasing to exist. The controller
  * still clears the refresh cookie, so the browser stops presenting a token
  * there is no longer a row to match.

@@ -24,7 +24,7 @@ const isPgError = (err: unknown): err is PgError =>
 const isBodyParserError = (err: unknown): err is BodyParserError =>
   err instanceof Error && hasProp(err, "type") && typeof err.type === "string";
 
-// Friendly messages for constraints defined in db/schema.ts
+// Friendly messages for constraints defined in db/migrations/
 const CONSTRAINT_MESSAGES: Record<string, string> = {
   uniq_users_email: "Email already registered",
   forms_slug_key: "That form link is already taken",
