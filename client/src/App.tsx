@@ -17,6 +17,7 @@ const MyForms = lazy(() => import("./pages/MyForms"));
 const Builder = lazy(() => import("./pages/Builder"));
 const PublicForm = lazy(() => import("./pages/PublicForm"));
 const Responses = lazy(() => import("./pages/Responses"));
+const Analytics = lazy(() => import("./pages/Analytics"));
 const Insights = lazy(() => import("./pages/Insights"));
 
 function App() {
@@ -40,6 +41,7 @@ function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/forms" element={<MyForms />} />
             <Route path="/forms/:id/responses" element={<Responses />} />
+            <Route path="/forms/:id/analytics" element={<Analytics />} />
             {/* Flagged off: the path falls through to NotFound, same as a typo. */}
             {FLAGS.insights && (
               <Route path="/insights" element={<Insights />} />
