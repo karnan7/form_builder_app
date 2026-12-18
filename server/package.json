@@ -11,8 +11,7 @@
     "dev": "node --watch index.ts",
     "db:migrate": "node db/migrate.ts",
     "db:status": "node db/migrate.ts --status",
-    "db:new": "node db/new-migration.ts",
-    "db:seed": "node db/seed.ts"
+    "db:new": "node db/new-migration.ts"
   },
   "keywords": [
     "forms",
@@ -32,6 +31,9 @@
   },
   "packageManager": "pnpm@12.18.0",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",

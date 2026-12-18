@@ -38,6 +38,10 @@ export const env = Object.freeze({
   port: numberFromEnv("PORT", 8000),
   nodeEnv: (process.env.NODE_ENV as NodeEnv) ?? "development",
   clientUrls,
+
+  // Number of proxies in front of this process, and 0 when nothing is. See the
+  // note in app.ts for why this is opt-in rather than always on.
+  trustProxy: numberFromEnv("TRUST_PROXY", 0),
   databaseUrl: process.env.DATABASE_URL || "",
   jwtSecret: process.env.JWT_SECRET || "",
 

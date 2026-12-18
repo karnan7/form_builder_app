@@ -3,6 +3,11 @@ import { readdir, readFile } from "node:fs/promises";
 import type { PoolClient } from "pg";
 import { disconnectDB, pool } from "../config/db.ts";
 
+if (import.meta.main === undefined) {
+  console.error(`Node ${process.version} is too old; need Node 24+`);
+  process.exit(1);
+}
+
 const MIGRATIONS_DIR = new URL("./migrations/", import.meta.url);
 
 // Any constant works, as long as every deploy of this app picks the same one.
