@@ -156,12 +156,12 @@ const seedField = (
 export const SEED_QUESTIONS: Question[] = [
   seedField("q_name", "short_text", "Your name"),
   seedField("q_rating", "rating", "How would you rate us overall?"),
-  seedField("q_recommend", "radio", "Would you recommend us?", [
+  seedField("q_recommend", "single_select", "Would you recommend us?", [
     "Definitely",
     "Maybe",
     "No",
   ]),
-  seedField("q_features", "checkbox", "Which features do you use?", [
+  seedField("q_features", "multi_select", "Which features do you use?", [
     "Builder",
     "Analytics",
     "Templates",

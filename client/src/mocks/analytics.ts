@@ -28,8 +28,8 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const CHOICE_TYPES = new Set<QuestionType>([
   "dropdown",
-  "radio",
-  "checkbox",
+  "single_select",
+  "multi_select",
   "yes_no",
 ]);
 const SCALE_TYPES = new Set<QuestionType>(["rating", "number"]);

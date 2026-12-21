@@ -128,7 +128,7 @@ export function FieldRenderer({
           </div>
         );
 
-      case "radio":
+      case "single_select":
         return (
           <div className="space-y-2.5">
             {field.options.map((o) => {
@@ -168,7 +168,7 @@ export function FieldRenderer({
           </div>
         );
 
-      case "checkbox": {
+      case "multi_select": {
         const selected = asArray(value);
         const toggle = (label: string) =>
           onChange(

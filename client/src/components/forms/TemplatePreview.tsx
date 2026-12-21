@@ -56,8 +56,8 @@ function bar(extra = "") {
 }
 
 const CHOICE_TYPES: Set<QuestionType> = new Set([
-  "radio",
-  "checkbox",
+  "single_select",
+  "multi_select",
   "dropdown",
 ]);
 
@@ -86,7 +86,7 @@ function MiniField({ type }: Readonly<{ type: QuestionType }>) {
           <div key={n} className="flex items-center gap-1.5">
             <span
               className={`h-2.5 w-2.5 shrink-0 border border-slate-300 dark:border-slate-600 ${
-                type === "checkbox" ? "rounded-[3px]" : "rounded-full"
+                type === "multi_select" ? "rounded-[3px]" : "rounded-full"
               }`}
             />
             <span className={bar("h-1.5 w-1/2")} />

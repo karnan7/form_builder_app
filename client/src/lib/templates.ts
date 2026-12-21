@@ -56,7 +56,7 @@ export const TEMPLATES: FormTemplate[] = [
           label: "Overall, how satisfied are you?",
           required: true,
         }),
-        field("radio", {
+        field("single_select", {
           label: "How likely are you to recommend us?",
           options: ["Very likely", "Likely", "Neutral", "Unlikely"],
         }),
@@ -79,11 +79,11 @@ export const TEMPLATES: FormTemplate[] = [
           label: "How happy are you at work?",
           required: true,
         }),
-        field("radio", {
+        field("single_select", {
           label: "Do you feel valued?",
           options: ["Always", "Often", "Sometimes", "Rarely"],
         }),
-        field("checkbox", {
+        field("multi_select", {
           label: "What would improve your experience?",
           options: [
             "Compensation",
@@ -110,7 +110,7 @@ export const TEMPLATES: FormTemplate[] = [
       questions: [
         field("rating", { label: "Rate the food", required: true }),
         field("rating", { label: "Rate the service", required: true }),
-        field("radio", {
+        field("single_select", {
           label: "How was the ambience?",
           options: ["Excellent", "Good", "Average", "Poor"],
         }),
@@ -133,7 +133,7 @@ export const TEMPLATES: FormTemplate[] = [
         field("short_text", { label: "Course name", required: true }),
         field("rating", { label: "Rate the overall course", required: true }),
         field("rating", { label: "Rate the instructor" }),
-        field("radio", {
+        field("single_select", {
           label: "Was the pace right?",
           options: ["Too slow", "Just right", "Too fast"],
         }),
@@ -160,7 +160,7 @@ export const TEMPLATES: FormTemplate[] = [
           required: true,
           options: ["General", "VIP", "Student"],
         }),
-        field("checkbox", {
+        field("multi_select", {
           label: "Which sessions interest you?",
           options: ["Keynote", "Workshops", "Networking", "Panels"],
         }),
@@ -208,7 +208,7 @@ export const TEMPLATES: FormTemplate[] = [
           label: "How would you rate the support you received?",
           required: true,
         }),
-        field("radio", {
+        field("single_select", {
           label: "Was your issue resolved?",
           options: ["Fully", "Partially", "Not at all"],
         }),

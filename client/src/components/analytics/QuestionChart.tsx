@@ -176,7 +176,7 @@ export function QuestionChart({
             stay bars — four slices summing to 200% would be a lie. */}
         {question.total > 0 &&
           question.kind !== "text" &&
-          (question.kind === "choice" && question.type !== "checkbox" ? (
+          (question.kind === "choice" && question.type !== "multi_select" ? (
             <Donut breakdown={question.breakdown} total={question.total} />
           ) : (
             <HorizontalBars breakdown={question.breakdown} />

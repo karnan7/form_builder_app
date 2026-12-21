@@ -100,13 +100,13 @@ export const FIELD_DEFS: Record<QuestionType, FieldDef> = {
     group: "choice",
     hasOptions: true,
   },
-  radio: {
+  single_select: {
     label: "Multiple Choice",
     icon: CircleDot,
     group: "choice",
     hasOptions: true,
   },
-  checkbox: {
+  multi_select: {
     label: "Checkboxes",
     icon: CheckSquare,
     group: "choice",
