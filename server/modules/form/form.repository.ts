@@ -80,7 +80,7 @@ const filterClause = (filter: ListFilters["filter"]): string => {
  * escapes.
  */
 const escapeLike = (term: string): string =>
-  term.replace(/[\\%_]/g, "\\$&");
+  term.replace(/[\\%_]/g, String.raw`\$&`);
 
 export const listForms = async (
   owner: string,
@@ -139,6 +139,25 @@ export const findPublishedFormBySlug = async (
 };
 
 /**
+ * Counts one visit to the public page.
+ *
+ * Every load, with no deduplication: a refresh is a second view. Doing better
+ * means remembering who has already been seen, which is a table and a cookie
+ * this form does not otherwise need. It matters because conversionRate divides
+ * responses by this number, so the rate reads low rather than wrong.
+ *
+ * Deliberately not awaited by its caller — see getPublicForm in form.service.ts.
+ */
+export const incrementViews = async (slug: string): Promise<void> => {
+  await query(
+    `UPDATE forms
+        SET views = views + 1
+      WHERE slug = $1 AND status = 'published' AND is_archived = false`,
+    [slug],
+  );
+};
+
+/**
  * Every dashboard aggregate in one round trip.
  *
  * COUNT and SUM return bigint, which node-postgres hands back as a *string*
@@ -157,8 +176,8 @@ export const getFormStats = async (owner: string): Promise<FormStats> => {
                            AND status = 'published')::int AS published,
         COUNT(*) FILTER (WHERE is_archived = false
                            AND status = 'draft')::int AS draft,
-        COALESCE(SUM(response_count), 0)::int AS responses,
-        COALESCE(SUM(views), 0)::int AS views
+        COALESCE(SUM(response_count) FILTER (WHERE is_archived = false), 0)::int AS responses,
+        COALESCE(SUM(views) FILTER (WHERE is_archived = false), 0)::int AS views
        FROM forms
       WHERE owner = $1`,
     [owner],
@@ -231,8 +250,9 @@ export const updateForm = async (
   const params: unknown[] = [id, owner];
 
   for (const [key, col] of Object.entries(SCALAR_COLUMNS)) {
-    if (key in patch) {
-      params.push(patch[key as keyof UpdateFormInput]);
+    const value = patch[key as keyof UpdateFormInput];
+    if (value !== undefined) {
+      params.push(value);
       sets.push(`${col} = $${params.length}`);
     }
   }
@@ -240,8 +260,9 @@ export const updateForm = async (
   // jsonb columns take a stringified value plus an explicit cast; handing
   // node-postgres a JS array would arrive as a Postgres array literal.
   for (const [key, col] of Object.entries(JSON_COLUMNS)) {
-    if (key in patch) {
-      params.push(JSON.stringify(patch[key as keyof UpdateFormInput]));
+    const value = patch[key as keyof UpdateFormInput];
+    if (value !== undefined) {
+      params.push(JSON.stringify(value));
       sets.push(`${col} = $${params.length}::jsonb`);
     }
   }

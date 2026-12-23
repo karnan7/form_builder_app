@@ -1,101 +1,94 @@
 import { z } from "zod";
 
-const questionBase = {
-  id: z.string().trim().min(1).max(64), // TODO(tune)
-  label: z.string().trim().min(1).max(300), // TODO(tune)
-  description: z.string().trim().max(1000).optional(), // TODO(tune)
-  required: z.boolean().default(false),
-};
+/* -------------------------------------------------------------------------- */
+/*                                  questions                                  */
+/* -------------------------------------------------------------------------- */
 
-const choiceOptions = z
-  .array(z.string().trim().min(1).max(200)) // TODO(tune)
-  .min(1)
-  .max(100); // TODO(tune)
+/**
+ * Closed on purpose: the renderer has a `case` per entry, and a type it has
+ * never heard of draws nothing. Nineteen widgets over three answer shapes —
+ * a string, a string[] for multi_select, a number for rating.
+ */
+export const questionType = z.enum([
+  "short_text",
+  "long_text",
+  "email",
+  "phone",
+  "number",
+  "url",
+  "password",
+  "address",
+  "dropdown",
+  "single_select",
+  "multi_select",
+  "yes_no",
+  "date",
+  "rating",
+  "file",
+  "section",
+  "heading",
+  "paragraph",
+  "image",
+]);
 
-const shortText = z.object({
-  ...questionBase,
-  type: z.literal("short_text"),
-  placeholder: z.string().trim().max(100).optional(), // TODO(tune)
-  maxLength: z.number().int().positive().max(1000).optional(), // TODO(tune)
+/**
+ * Decoration, not questions: these render copy or a divider and collect
+ * nothing. Publishing counts answerable questions, and analytics divides by
+ * them, so both would be wrong if a form of five headings counted as five.
+ */
+const LAYOUT_TYPES = new Set<z.infer<typeof questionType>>([
+  "section",
+  "heading",
+  "paragraph",
+  "image",
+]);
+
+export const isAnswerable = (q: { type: z.infer<typeof questionType> }) =>
+  !LAYOUT_TYPES.has(q.type);
+
+// `value` is what gets submitted when set; empty means "use the label".
+const questionOption = z.object({
+  id: z.string().trim().min(1).max(64),
+  label: z.string().trim().min(1).max(200),
+  value: z.string().trim().max(200).default(""),
 });
 
-const longText = z.object({
-  ...questionBase,
-  type: z.literal("long_text"),
-  placeholder: z.string().trim().max(100).optional(), // TODO(tune)
-  maxLength: z.number().int().positive().max(10_000).optional(), // TODO(tune)
-});
-
-const email = z.object({
-  ...questionBase,
-  type: z.literal("email"),
-  placeholder: z.string().trim().max(100).optional(), // TODO(tune)
-});
-
-// min/max are the bounds shown to the respondent, so an inverted pair is a
-// question that cannot be satisfied. Both optional, hence the undefined checks.
-const numberQuestion = z
-  .object({
-    ...questionBase,
-    type: z.literal("number"),
-    min: z.number().optional(),
-    max: z.number().optional(),
-  })
-  .refine((q) => q.min === undefined || q.max === undefined || q.min <= q.max, {
-    message: "min must not exceed max",
-    path: ["min"],
-  });
-
-const dateQuestion = z.object({
-  ...questionBase,
-  type: z.literal("date"),
-  // TODO: decide whether the builder offers a selectable range at all.
-});
-
-const multipleChoice = z.object({
-  ...questionBase,
-  type: z.literal("multiple_choice"),
-  options: choiceOptions,
-});
-
-const checkboxes = z.object({
-  ...questionBase,
-  type: z.literal("checkboxes"),
-  options: choiceOptions,
-});
-
-const dropdown = z.object({
-  ...questionBase,
-  type: z.literal("dropdown"),
-  options: choiceOptions,
-});
-
-const rating = z.object({
-  ...questionBase,
-  type: z.literal("rating"),
-  max: z.number().int().min(2).max(10).default(5), // TODO(tune)
+// Nullable rather than optional: the builder writes an explicit null for
+// "unset", and an absent key would be a second way to say the same thing.
+const questionValidation = z.object({
+  minLength: z.number().int().nonnegative().max(10_000).nullable().default(null),
+  maxLength: z.number().int().positive().max(10_000).nullable().default(null),
+  min: z.number().nullable().default(null),
+  max: z.number().nullable().default(null),
+  pattern: z.string().max(300).default(""),
 });
 
 /**
- * Discriminated on `type` rather than a plain union: zod reads that field
- * first and then validates against only the matching member, so a bad
- * multiple-choice reports "options required" instead of a wall of errors
- * explaining that it is also not a valid rating, date, or number.
+ * One flat shape for every type, matching what the builder produces: fields
+ * that do not apply hold "", [], or null rather than being absent.
  *
- * A `type` not listed here is a question the renderer has no component for,
- * which is exactly why the list is closed.
+ * Permissive on content — `label` may be empty — because the builder autosaves
+ * mid-edit, and a half-typed field still has to be storable.
  */
-export const question = z.discriminatedUnion("type", [
-  shortText,
-  longText,
-  email,
-  numberQuestion,
-  dateQuestion,
-  multipleChoice,
-  checkboxes,
-  dropdown,
-  rating,
-]);
+export const question = z.object({
+  id: z.string().trim().min(1).max(64),
+  type: questionType,
+  label: z.string().trim().max(300).default(""),
+  placeholder: z.string().trim().max(200).default(""),
+  description: z.string().trim().max(1000).default(""),
+  helpText: z.string().trim().max(1000).default(""),
+  required: z.boolean().default(false),
+  defaultValue: z.string().trim().max(1000).default(""),
+  options: z.array(questionOption).max(100).default([]),
+  content: z.string().trim().max(5000).default(""),
+  validation: questionValidation.default({
+    minLength: null,
+    maxLength: null,
+    min: null,
+    max: null,
+    pattern: "",
+  }),
+});
 
 /**
  * Duplicate ids are the failure worth spending a check on. Nothing throws:
@@ -106,13 +99,13 @@ export const question = z.discriminatedUnion("type", [
  */
 export const questions = z
   .array(question)
-  .max(200) // TODO(tune)
+  .max(200)
   .refine((list) => new Set(list.map((q) => q.id)).size === list.length, {
     message: "Question ids must be unique",
   });
 
 /* -------------------------------------------------------------------------- */
-/*                                  settings                                  */
+/*                                  settings                                   */
 /* -------------------------------------------------------------------------- */
 
 /**
@@ -121,29 +114,30 @@ export const questions = z
  * Unknown keys are stripped (zod's default for objects), which matters here:
  * without it, a stale client sending a setting you have since removed would
  * persist it into jsonb indefinitely, where nothing would ever clean it up.
- *
- * TODO: add only what the builder actually renders a control for. Settings
- * nothing reads are settings nobody can trust.
  */
 export const settings = z.object({
-  collectEmail: z.boolean().default(false),
-  allowMultipleResponses: z.boolean().default(true),
-  showProgressBar: z.boolean().default(true),
-  confirmationMessage: z
+  // Empty means "use the theme's own accent".
+  primaryColor: z.string().trim().max(32).default(""),
+  submitLabel: z.string().trim().min(1).max(60).default("Submit"),
+  successMessage: z
     .string()
     .trim()
-    .max(500) // TODO(tune)
-    .default("Thanks for your response."),
+    .max(500)
+    .default("Thanks! Your response has been recorded."),
+  collectEmail: z.boolean().default(false),
 });
 
 /* -------------------------------------------------------------------------- */
 /*                                   bodies                                   */
 /* -------------------------------------------------------------------------- */
 
-// TODO: replace with z.enum([...]) once the themes actually exist. Left open
-// for now so it compiles, but an open string field means the builder can write
-// a theme the renderer has never heard of.
-const theme = z.string().trim().min(1).max(40);
+const theme = z.enum([
+  "modern",
+  "corporate",
+  "minimal",
+  "gradient",
+  "glassmorphism",
+]);
 
 /**
  * Creating a form.
@@ -158,8 +152,8 @@ const theme = z.string().trim().min(1).max(40);
  * min(1) instead of being silently renamed.
  */
 export const createBody = z.object({
-  title: z.string().trim().min(1).max(200).default("Untitled form"), // TODO(tune)
-  description: z.string().trim().max(2000).default(""), // TODO(tune)
+  title: z.string().trim().min(1).max(200).default("Untitled form"),
+  description: z.string().trim().max(2000).default(""),
   theme: theme.default("modern"),
   questions: questions.default([]),
   settings: settings.optional(),
@@ -178,8 +172,8 @@ export const createBody = z.object({
  */
 export const updateBody = z
   .object({
-    title: z.string().trim().min(1).max(200).optional(), // TODO(tune)
-    description: z.string().trim().max(2000).optional(), // TODO(tune)
+    title: z.string().trim().min(1).max(200).optional(),
+    description: z.string().trim().max(2000).optional(),
     theme: theme.optional(),
     questions: questions.optional(),
     settings: settings.partial().optional(),
@@ -200,7 +194,7 @@ export const publishBody = z.object({ publish: z.boolean() });
 /* -------------------------------------------------------------------------- */
 
 export const listQuery = z.object({
-  search: z.string().trim().max(100).optional(), // TODO(tune)
+  search: z.string().trim().max(100).optional(),
   filter: z
     .enum(["all", "published", "draft", "favorites", "archived"])
     .default("all"),
@@ -212,10 +206,24 @@ export const listQuery = z.object({
 // compared against a uuid column is an error rather than an empty result.
 export const idParam = z.object({ id: z.uuid() });
 
+// Public routes address a form by slug, which is minted by the service and is
+// the only identifier a respondent ever sees.
+export const slugParam = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .regex(/^[a-z0-9-]+$/, "Invalid form link"),
+});
+
+export type QuestionType = z.infer<typeof questionType>;
+export type Question = z.infer<typeof question>;
+export type FormSettings = z.infer<typeof settings>;
+export type FormTheme = z.infer<typeof theme>;
 export type CreateBody = z.infer<typeof createBody>;
 export type UpdateBody = z.infer<typeof updateBody>;
 export type PublishBody = z.infer<typeof publishBody>;
 export type ListQuery = z.infer<typeof listQuery>;
 export type IdParam = z.infer<typeof idParam>;
-export type Question = z.infer<typeof question>;
-export type FormSettings = z.infer<typeof settings>;
+export type SlugParam = z.infer<typeof slugParam>;

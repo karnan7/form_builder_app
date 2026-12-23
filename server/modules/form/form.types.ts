@@ -44,6 +44,21 @@ export type FormRecord = FormListItem & {
 };
 
 /**
+ * The respondent projection: what the public form page renders, and nothing
+ * else. No status, no counters, no owner, no timestamps — a respondent has no
+ * use for any of it, and `views` in particular would tell a stranger how much
+ * traffic somebody else's form gets.
+ */
+export type PublicFormView = {
+  slug: string;
+  title: string;
+  description: string;
+  theme: string;
+  settings: FormSettings;
+  questions: Question[];
+};
+
+/**
  * Dashboard aggregates. `total`, `published` and `draft` count only
  * non-archived forms — archiving is how a user gets something out of their
  * working set, so counting them would defeat it. `responses` and `views` span
