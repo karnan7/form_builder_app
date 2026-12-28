@@ -1,8 +1,7 @@
 import * as formRepository from "../form/form.repository.ts";
 import * as responseRepository from "../response/response.repository.ts";
 import { AppError } from "../../utils/AppError.ts";
-import { isAnswerable, type QuestionType } from "../form/form.schema.ts";
-import type { Question } from "../form/form.schema.ts";
+import { isAnswerable, type Question, type QuestionType } from "../form/form.schema.ts";
 import type { ResponseAnswer } from "../response/response.schema.ts";
 import type { ResponseRecord } from "../response/response.types.ts";
 import type {
