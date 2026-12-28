@@ -70,6 +70,20 @@ const limiter = (options: {
  * its own counters and the effective limit multiplies by the instance count.
  * Moving to a shared Redis store is the fix when that day comes.
  */
+/**
+ * Public form submission — the only unauthenticated route that writes rows.
+ *
+ * Looser than the auth limiters because there is nothing to guess here: the
+ * cost of abuse is junk in somebody's responses table, not a compromised
+ * account. Tight enough that a script cannot fill a form's analytics with
+ * thousands of entries in a minute.
+ */
+export const submitLimiter = limiter({
+  windowMs: HOUR,
+  limit: 30,
+  message: "Too many submissions, please try again later",
+});
+
 export const loginLimiter = limiter({
   windowMs: 15 * MINUTE,
   limit: 10,

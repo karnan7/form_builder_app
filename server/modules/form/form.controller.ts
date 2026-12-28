@@ -4,6 +4,7 @@ import type {
   IdParam,
   ListQuery,
   PublishBody,
+  SlugParam,
   UpdateBody,
 } from "./form.schema.ts";
 import * as formService from "./form.service.ts";
@@ -30,6 +31,13 @@ export const get = async (req: Request, res: Response) => {
   const { id } = req.validated!.params as IdParam;
 
   return ok(res, await formService.getForm(id, sub));
+};
+
+/** Public. Keyed by slug, not id, and carries no owner or draft fields. */
+export const getPublic = async (req: Request, res: Response) => {
+  const { slug } = req.validated!.params as SlugParam;
+
+  return ok(res, await formService.getPublicForm(slug));
 };
 
 export const create = async (req: Request, res: Response) => {
