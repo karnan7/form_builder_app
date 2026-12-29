@@ -37,16 +37,34 @@ const ipAndEmailKey = (req: Request) => {
   return `${ipKey(req)}:${email}`;
 };
 
-const limiter = (options: {
+/**
+ * Counted per account, falling back to IP.
+ *
+ * The fallback never fires in practice — every route using this mounts
+ * `requireAuth` ahead of the limiter — but keying on a literal "anonymous"
+ * would put every such caller in one shared bucket if one ever forgot to.
+ */
+const userKey = (req: Request) => req.user?.sub ?? ipKey(req);
+
+type LimiterOptions = {
   windowMs: number;
   limit: number;
   message: string;
   perEmail?: boolean;
-}) =>
+  perUser?: boolean;
+};
+
+const keyFor = (options: LimiterOptions) => {
+  if (options.perUser) return userKey;
+  if (options.perEmail) return ipAndEmailKey;
+  return ipKey;
+};
+
+const limiter = (options: LimiterOptions) =>
   rateLimit({
     windowMs: options.windowMs,
     limit: options.limit,
-    keyGenerator: options.perEmail ? ipAndEmailKey : ipKey,
+    keyGenerator: keyFor(options),
 
     // Routed through AppError so a 429 arrives in the same envelope as every
     // other error. The library's default response writes its own plain body and
@@ -119,4 +137,18 @@ export const resetPasswordLimiter = limiter({
   windowMs: HOUR,
   limit: 10,
   message: "Too many reset attempts. Try again later.",
+});
+
+/**
+ * Form generation. Per account rather than per IP, because the cost being
+ * guarded is a metered provider quota that the account spends, not a shared
+ * one — and an office behind one NAT would otherwise share a single budget.
+ *
+ * Mounted after `requireAuth` so the key is a user id.
+ */
+export const aiLimiter = limiter({
+  windowMs: HOUR,
+  limit: 20,
+  perUser: true,
+  message: "Too many generations. Try again later.",
 });

@@ -47,6 +47,9 @@ export class AppError extends Error {
   static internal(message = "Something went wrong", details?: unknown) {
     return new AppError(message, 500, "INTERNAL_ERROR", details);
   }
+  static badGateway(message = "Upstream request failed", details?: unknown) {
+    return new AppError(message, 502, "BAD_GATEWAY", details);
+  }
   static serviceUnavailable(
     message = "Service temporarily unavailable",
     details?: unknown,

@@ -1,0 +1,149 @@
+import { randomUUID } from "node:crypto";
+import type { Question, QuestionType } from "../form/form.schema.ts";
+import { aiFormOutput, aiQuestionType, type AiQuestion } from "./ai.schema.ts";
+import { generateJson } from "./ai.client.ts";
+import { AppError } from "../../utils/AppError.ts";
+
+/** What the client receives: the body of a `POST /forms`, nothing persisted. */
+export type GeneratedForm = {
+  title: string;
+  description: string;
+  questions: Question[];
+};
+
+/**
+ * Mirrors NO_PLACEHOLDER in the builder's FieldSettings, plus the choice types,
+ * which have no placeholder in FIELD_DEFS either. A model asked for a
+ * placeholder on every question will happily invent one for a star rating.
+ */
+const NO_PLACEHOLDER = new Set<QuestionType>([
+  "yes_no",
+  "rating",
+  "date",
+  "dropdown",
+  "single_select",
+  "multi_select",
+]);
+
+const CHOICE_TYPES = new Set<QuestionType>([
+  "dropdown",
+  "single_select",
+  "multi_select",
+]);
+
+const SYSTEM_PROMPT = `You design web forms. Given a description, return one form as JSON.
+
+Rules:
+- Write a short, specific title. Never "Untitled form".
+- 4 to 10 questions unless the description asks for a particular number. Only ask what the description implies; do not pad.
+- Pick the most specific type for each question. Use email for email, phone for phone, rating for satisfaction, date for dates, yes_no for a true boolean. Reach for short_text only when nothing fits.
+- dropdown, single_select and multi_select MUST have 2 or more options. No other type may have any.
+- Write a placeholder only for free-text and numeric questions, as a realistic example answer rather than an instruction. Leave it empty for every other type.
+- Mark a question required only when the form is pointless without it.
+- Use description sparingly, only where the question genuinely needs explaining.
+- Write in the language the description is written in.`;
+
+/**
+ * The same shape as `aiFormOutput`, in Gemini's OPENAPI subset.
+ *
+ * Kept beside the zod schema it mirrors, and changed with it. This constrains
+ * what the model can emit; `aiFormOutput.parse` is what verifies it did.
+ */
+const RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    title: { type: "STRING" },
+    description: { type: "STRING" },
+    questions: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          type: { type: "STRING", enum: [...aiQuestionType.options] },
+          label: { type: "STRING" },
+          placeholder: { type: "STRING" },
+          description: { type: "STRING" },
+          required: { type: "BOOLEAN" },
+          options: { type: "ARRAY", items: { type: "STRING" } },
+        },
+        required: [
+          "type",
+          "label",
+          "placeholder",
+          "description",
+          "required",
+          "options",
+        ],
+        propertyOrdering: [
+          "type",
+          "label",
+          "placeholder",
+          "description",
+          "required",
+          "options",
+        ],
+      },
+    },
+  },
+  required: ["title", "description", "questions"],
+  propertyOrdering: ["title", "description", "questions"],
+};
+
+/**
+ * Narrow model output into the strict `Question` shape the rest of the app
+ * uses. Ids are minted here, never asked for, which is what makes the
+ * uniqueness refine in `questions` unable to fail.
+ */
+const toQuestions = (items: AiQuestion[]): Question[] =>
+  items.map((item) => ({
+    id: randomUUID(),
+    type: item.type,
+    label: item.label,
+    placeholder: NO_PLACEHOLDER.has(item.type) ? "" : item.placeholder,
+    description: item.description,
+    helpText: "",
+    required: item.required,
+    defaultValue: "",
+    // Dropped rather than trusted for non-choice types: the model is told not
+    // to send them, and a rating with five options renders nothing useful.
+    options: CHOICE_TYPES.has(item.type)
+      ? item.options.map((label) => ({ id: randomUUID(), label, value: "" }))
+      : [],
+    content: "",
+    validation: {
+      minLength: null,
+      maxLength: null,
+      min: null,
+      max: null,
+      pattern: "",
+    },
+  }));
+
+/**
+ * Prompt in, draft out. Persists nothing — the client posts the result to
+ * `POST /forms`, so generation stays a read and reuses `createBody`'s rules.
+ */
+export const generateForm = async (prompt: string): Promise<GeneratedForm> => {
+  const result = await generateJson({
+    system: SYSTEM_PROMPT,
+    prompt,
+    schema: RESPONSE_SCHEMA,
+  });
+
+  const parsed = aiFormOutput.safeParse(result);
+
+  // 502, not 422: the caller's prompt was valid and the upstream reply was not.
+  // The issues are left to the error handler's log rather than sent on — they
+  // describe the model's output, which the client can do nothing about.
+  if (!parsed.success) {
+    throw AppError.badGateway(
+      "The AI could not produce a usable form. Try rephrasing your description.",
+    );
+  }
+
+  return {
+    title: parsed.data.title,
+    description: parsed.data.description,
+    questions: toQuestions(parsed.data.questions),
+  };
+};
