@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import {
   DndContext,
@@ -39,6 +39,7 @@ import type {
   Question,
   QuestionType,
 } from "../types/form";
+import type { GeneratedForm } from "../types/ai";
 import { formApi } from "../services/formApi";
 import { useHistoryState, type EditTag } from "../hooks/useHistoryState";
 import { useDebounce } from "../hooks/useDebounce";
@@ -54,6 +55,7 @@ import { FieldPalette } from "../components/builder/FieldPalette";
 import { SortableField } from "../components/builder/SortableField";
 import { SettingsPanel } from "../components/builder/SettingsPanel";
 import { ShareModal } from "../components/builder/ShareModal";
+import { AiPromptModal } from "../components/builder/AiPromptModal";
 import { isPaletteDrag } from "../components/builder/dragData";
 import { FormView } from "../components/public/FormView";
 
@@ -67,6 +69,7 @@ type ActiveDrag =
 export default function Builder() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const {
     state: form,
@@ -88,6 +91,9 @@ export default function Builder() {
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [preview, setPreview] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  // Read once at mount: /builder/new?ai=1 replaces the URL with /builder/:id as
+  // soon as the blank form exists, and that replace drops the query string.
+  const [aiOpen, setAiOpen] = useState(() => searchParams.get("ai") === "1");
   const [publishing, setPublishing] = useState(false);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
 
@@ -189,6 +195,29 @@ export default function Builder() {
       markDirty();
     },
     [setForm, markDirty],
+  );
+
+  /** Also strips `ai=1`, so a refresh does not reopen the prompt. */
+  const closeAi = useCallback(() => {
+    setAiOpen(false);
+    if (!searchParams.has("ai")) return;
+
+    const next = new URLSearchParams(searchParams);
+    next.delete("ai");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  /**
+   * Patched rather than replaced, which buys two things for free: the whole
+   * generation collapses into one undo step, and it reaches the server through
+   * the same autosave as a hand edit instead of needing its own write.
+   */
+  const applyGenerated = useCallback(
+    (draft: GeneratedForm) => {
+      patchForm(draft);
+      toast.success(`Generated ${draft.questions.length} questions`);
+    },
+    [patchForm],
   );
 
   /** `edit` is omitted by structural changes: those are never one step. */
@@ -606,6 +635,12 @@ export default function Builder() {
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         form={form}
+      />
+
+      <AiPromptModal
+        open={aiOpen}
+        onClose={closeAi}
+        onGenerated={applyGenerated}
       />
     </div>
   );
