@@ -3,8 +3,6 @@ import { AppError } from "../../utils/AppError.ts";
 
 const API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models";
 
-// Longer than the mailer's 10s: generation routinely takes 10-20 seconds, and
-// a timeout here is a failed feature rather than a delayed email.
 const GENERATE_TIMEOUT_MS = 30_000;
 
 /** Gemini's OPENAPI subset — not JSON Schema, and not zod. */
@@ -35,28 +33,25 @@ export const generateJson = async ({
 
   let response: Response;
   try {
-    response = await fetch(
-      `${API_ROOT}/${env.gemini.model}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "x-goog-api-key": env.gemini.apiKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: schema,
-            // Low, not zero: this is a structural task, and the variety worth
-            // having is in the wording, not in whether the JSON parses.
-            temperature: 0.4,
-          },
-        }),
-        signal: AbortSignal.timeout(GENERATE_TIMEOUT_MS),
+    response = await fetch(`${API_ROOT}/${env.gemini.model}:generateContent`, {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": env.gemini.apiKey,
+        "Content-Type": "application/json",
       },
-    );
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: schema,
+          // Low, not zero: this is a structural task, and the variety worth
+          // having is in the wording, not in whether the JSON parses.
+          temperature: 0.4,
+        },
+      }),
+      signal: AbortSignal.timeout(GENERATE_TIMEOUT_MS),
+    });
   } catch (error) {
     // A timeout or a DNS failure never reached the provider, so there is no
     // status to report — 502 either way, but the cause is worth keeping.
@@ -72,22 +67,39 @@ export const generateJson = async ({
   }
 
   const payload = (await response.json().catch(() => null)) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
+    candidates?: {
+      finishReason?: string;
+      content?: { parts?: { text?: string }[] };
+    }[];
   } | null;
 
-  const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const candidate = payload?.candidates?.[0];
+  const text = candidate?.content?.parts?.[0]?.text;
 
-  // Empty despite a 200: a safety block or a MAX_TOKENS cut-off both land here,
-  // and both leave nothing to parse.
+  // Why this is carried into both failures below: it is the only thing that
+  // distinguishes a safety block from a cut-off, and the two look identical
+  // from here. The error handler logs `details` on any 5xx.
+  const finishReason = candidate?.finishReason;
+
+  // A block drops the parts entirely. A cut-off does not land here — it returns
+  // the text produced so far, which fails at JSON.parse instead.
   if (!text) {
-    throw AppError.badGateway("The AI provider returned an empty response");
+    throw AppError.badGateway(
+      "The AI provider returned an empty response",
+      finishReason,
+    );
   }
 
   try {
     return JSON.parse(text);
-  } catch (error) {
-    // responseMimeType makes this close to impossible, but a truncated reply is
-    // still syntactically broken JSON rather than a schema violation.
-    throw AppError.badGateway("The AI provider returned malformed JSON", error);
+  } catch {
+    // responseMimeType guarantees well-formed JSON only when the model is
+    // allowed to finish, so truncation is the likely cause of a parse failure.
+    throw AppError.badGateway(
+      finishReason === "MAX_TOKENS"
+        ? "The AI reply was cut off before it was complete"
+        : "The AI provider returned malformed JSON",
+      finishReason,
+    );
   }
 };
