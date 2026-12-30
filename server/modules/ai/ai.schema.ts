@@ -32,6 +32,21 @@ export const aiQuestionType = z.enum([
  * rejects and which no amount of prompting reliably prevents; minting them in
  * the mapper makes the failure structurally impossible instead.
  */
+/**
+ * The bounds only — no `pattern`.
+ *
+ * A model-written regex is compiled and run in the respondent's browser by
+ * `patternError`, whose try/catch covers invalid syntax but not catastrophic
+ * backtracking, and a subtly wrong one rejects valid answers behind the single
+ * message "Please enter a valid value". The author can still write one by hand.
+ */
+const aiValidation = z.object({
+  minLength: z.number().int().nonnegative().max(10_000).nullable().default(null),
+  maxLength: z.number().int().positive().max(10_000).nullable().default(null),
+  min: z.number().nullable().default(null),
+  max: z.number().nullable().default(null),
+});
+
 const aiQuestion = z.object({
   type: aiQuestionType,
   label: z.string().trim().min(1).max(300),
@@ -39,6 +54,12 @@ const aiQuestion = z.object({
   description: z.string().trim().max(1000).default(""),
   required: z.boolean().default(false),
   options: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
+  validation: aiValidation.default({
+    minLength: null,
+    maxLength: null,
+    min: null,
+    max: null,
+  }),
 });
 
 /** The whole model reply, parsed before anything downstream sees it. */

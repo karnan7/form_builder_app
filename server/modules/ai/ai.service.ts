@@ -31,6 +31,14 @@ const CHOICE_TYPES = new Set<QuestionType>([
   "multi_select",
 ]);
 
+/** Measured in characters, mirroring LENGTH_TYPES in the builder's FieldSettings. */
+const LENGTH_TYPES = new Set<QuestionType>([
+  "short_text",
+  "long_text",
+  "address",
+  "phone",
+]);
+
 const SYSTEM_PROMPT = `You design web forms. Given a description, return one form as JSON.
 
 Rules:
@@ -41,6 +49,7 @@ Rules:
 - Write a placeholder only for free-text and numeric questions, as a realistic example answer rather than an instruction. Leave it empty for every other type.
 - Mark a question required only when the form is pointless without it.
 - Use description sparingly, only where the question genuinely needs explaining.
+- Set a validation bound only where a real limit exists, and null everywhere else. minLength and maxLength count characters and suit short_text, long_text, address and phone; min and max are numeric and suit number. Never set minLength above maxLength.
 - Write in the language the description is written in.`;
 
 /**
@@ -65,6 +74,17 @@ const RESPONSE_SCHEMA = {
           description: { type: "STRING" },
           required: { type: "BOOLEAN" },
           options: { type: "ARRAY", items: { type: "STRING" } },
+          validation: {
+            type: "OBJECT",
+            properties: {
+              minLength: { type: "INTEGER", nullable: true },
+              maxLength: { type: "INTEGER", nullable: true },
+              min: { type: "NUMBER", nullable: true },
+              max: { type: "NUMBER", nullable: true },
+            },
+            required: ["minLength", "maxLength", "min", "max"],
+            propertyOrdering: ["minLength", "maxLength", "min", "max"],
+          },
         },
         required: [
           "type",
@@ -73,6 +93,7 @@ const RESPONSE_SCHEMA = {
           "description",
           "required",
           "options",
+          "validation",
         ],
         propertyOrdering: [
           "type",
@@ -81,12 +102,41 @@ const RESPONSE_SCHEMA = {
           "description",
           "required",
           "options",
+          "validation",
         ],
       },
     },
   },
   required: ["title", "description", "questions"],
   propertyOrdering: ["title", "description", "questions"],
+};
+
+/**
+ * Keeps only the bounds this type actually enforces, so the builder never shows
+ * an author a limit that does nothing.
+ */
+const validationFor = ({
+  type,
+  validation,
+}: AiQuestion): Question["validation"] => {
+  const lengthy = LENGTH_TYPES.has(type);
+  const minLength = lengthy ? validation.minLength : null;
+  const maxLength = lengthy ? validation.maxLength : null;
+
+  return {
+    // A reversed pair publishes a field nobody can satisfy, and the respondent
+    // is told only "Must be at least N characters" with no way to comply.
+    minLength:
+      minLength !== null && maxLength !== null && minLength > maxLength
+        ? null
+        : minLength,
+    maxLength,
+    // `numberError` is gated to `number` in the client's validate.ts, so a bound
+    // on any other type is stored and then silently ignored.
+    min: type === "number" ? validation.min : null,
+    max: type === "number" ? validation.max : null,
+    pattern: "",
+  };
 };
 
 /**
@@ -110,13 +160,7 @@ const toQuestions = (items: AiQuestion[]): Question[] =>
       ? item.options.map((label) => ({ id: randomUUID(), label, value: "" }))
       : [],
     content: "",
-    validation: {
-      minLength: null,
-      maxLength: null,
-      min: null,
-      max: null,
-      pattern: "",
-    },
+    validation: validationFor(item),
   }));
 
 /**
