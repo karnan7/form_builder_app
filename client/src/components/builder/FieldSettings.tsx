@@ -1,4 +1,6 @@
-import { Plus, X, GripVertical } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Plus, X, GripVertical, Sparkles } from "lucide-react";
 import type {
   Question,
   QuestionType,
@@ -8,6 +10,8 @@ import { Input, Textarea, Label } from "../ui/Input";
 import { Switch } from "../ui/Switch";
 import { Button } from "../ui/Button";
 import { FIELD_DEFS, createOption, hasOptions } from "../../lib/fieldTypes";
+import { aiApi } from "../../services/aiApi";
+import { getErrorMessage } from "../../lib/errors";
 
 /** Types whose control has no text affordance, so a placeholder is meaningless. */
 const NO_PLACEHOLDER: Set<QuestionType> = new Set([
@@ -37,10 +41,35 @@ export function FieldSettings({
   onChange,
 }: Readonly<FieldSettingsProps>) {
   const def = FIELD_DEFS[field.type];
+  const [suggesting, setSuggesting] = useState(false);
 
   const set = (patch: Partial<Question>) => onChange({ ...field, ...patch });
   const setValidation = (patch: Partial<QuestionValidation>) =>
     set({ validation: { ...field.validation, ...patch } });
+
+  // Only where the editor renders a bound input. Everywhere else the answer
+  // would be all-nulls, or values the author could neither see nor change.
+  const suggestible = LENGTH_TYPES.has(field.type) || field.type === "number";
+
+  const suggestValidation = async () => {
+    setSuggesting(true);
+    try {
+      // Merged, not replaced — a hand-written pattern survives, since the
+      // server never returns one.
+      setValidation(
+        await aiApi.suggestValidation({
+          type: field.type,
+          label: field.label,
+          description: field.description,
+        }),
+      );
+      toast.success("Validation suggested");
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setSuggesting(false);
+    }
+  };
 
   const updateOption = (id: string, label: string) =>
     set({
@@ -161,7 +190,19 @@ export function FieldSettings({
       </div>
 
       <div className="rounded-xl border border-default p-3">
-        <Label className="mb-2">Validation</Label>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <Label className="mb-0">Validation</Label>
+          {suggestible && (
+            <Button
+              variant="subtle"
+              size="sm"
+              loading={suggesting}
+              onClick={() => void suggestValidation()}
+            >
+              <Sparkles className="h-3.5 w-3.5" /> AI suggest
+            </Button>
+          )}
+        </div>
         <div className="grid grid-cols-2 gap-2">
           {LENGTH_TYPES.has(field.type) && (
             <>
