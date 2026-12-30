@@ -80,22 +80,6 @@ const limiter = (options: LimiterOptions) =>
     skip: () => isTest,
   });
 
-/**
- * Wrong-password guessing. Generous enough that a real person fumbling their
- * password a few times never notices.
- *
- * Note the store is in-process: with more than one instance running, each gets
- * its own counters and the effective limit multiplies by the instance count.
- * Moving to a shared Redis store is the fix when that day comes.
- */
-/**
- * Public form submission — the only unauthenticated route that writes rows.
- *
- * Looser than the auth limiters because there is nothing to guess here: the
- * cost of abuse is junk in somebody's responses table, not a compromised
- * account. Tight enough that a script cannot fill a form's analytics with
- * thousands of entries in a minute.
- */
 export const submitLimiter = limiter({
   windowMs: HOUR,
   limit: 30,
@@ -139,16 +123,16 @@ export const resetPasswordLimiter = limiter({
   message: "Too many reset attempts. Try again later.",
 });
 
-/**
- * Form generation. Per account rather than per IP, because the cost being
- * guarded is a metered provider quota that the account spends, not a shared
- * one — and an office behind one NAT would otherwise share a single budget.
- *
- * Mounted after `requireAuth` so the key is a user id.
- */
 export const aiLimiter = limiter({
   windowMs: HOUR,
   limit: 20,
   perUser: true,
   message: "Too many generations. Try again later.",
+});
+
+export const aiSuggestLimiter = limiter({
+  windowMs: HOUR,
+  limit: 60,
+  perUser: true,
+  message: "Too many suggestions. Try again later.",
 });

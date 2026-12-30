@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { Question, QuestionType } from "../form/form.schema.ts";
-import { aiFormOutput, aiQuestionType, type AiQuestion } from "./ai.schema.ts";
+import {
+  aiFormOutput,
+  aiQuestionType,
+  aiValidation,
+  type AiQuestion,
+  type AiValidation,
+  type SuggestValidationBody,
+} from "./ai.schema.ts";
 import { generateJson } from "./ai.client.ts";
 import { AppError } from "../../utils/AppError.ts";
 
@@ -31,12 +38,12 @@ const CHOICE_TYPES = new Set<QuestionType>([
   "multi_select",
 ]);
 
-/** Measured in characters, mirroring LENGTH_TYPES in the builder's FieldSettings. */
 const LENGTH_TYPES = new Set<QuestionType>([
   "short_text",
   "long_text",
   "address",
   "phone",
+  "password",
 ]);
 
 const SYSTEM_PROMPT = `You design web forms. Given a description, return one form as JSON.
@@ -51,6 +58,22 @@ Rules:
 - Use description sparingly, only where the question genuinely needs explaining.
 - Set a validation bound only where a real limit exists, and null everywhere else. minLength and maxLength count characters and suit short_text, long_text, address and phone; min and max are numeric and suit number. Never set minLength above maxLength.
 - Write in the language the description is written in.`;
+
+/**
+ * `aiValidation` in Gemini's OPENAPI subset. Nested inside a question for
+ * generation and used whole for suggestion, which is why it is named.
+ */
+const VALIDATION_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    minLength: { type: "INTEGER", nullable: true },
+    maxLength: { type: "INTEGER", nullable: true },
+    min: { type: "NUMBER", nullable: true },
+    max: { type: "NUMBER", nullable: true },
+  },
+  required: ["minLength", "maxLength", "min", "max"],
+  propertyOrdering: ["minLength", "maxLength", "min", "max"],
+};
 
 /**
  * The same shape as `aiFormOutput`, in Gemini's OPENAPI subset.
@@ -74,17 +97,7 @@ const RESPONSE_SCHEMA = {
           description: { type: "STRING" },
           required: { type: "BOOLEAN" },
           options: { type: "ARRAY", items: { type: "STRING" } },
-          validation: {
-            type: "OBJECT",
-            properties: {
-              minLength: { type: "INTEGER", nullable: true },
-              maxLength: { type: "INTEGER", nullable: true },
-              min: { type: "NUMBER", nullable: true },
-              max: { type: "NUMBER", nullable: true },
-            },
-            required: ["minLength", "maxLength", "min", "max"],
-            propertyOrdering: ["minLength", "maxLength", "min", "max"],
-          },
+          validation: VALIDATION_SCHEMA,
         },
         required: [
           "type",
@@ -115,10 +128,10 @@ const RESPONSE_SCHEMA = {
  * Keeps only the bounds this type actually enforces, so the builder never shows
  * an author a limit that does nothing.
  */
-const validationFor = ({
-  type,
-  validation,
-}: AiQuestion): Question["validation"] => {
+const validationFor = (
+  type: QuestionType,
+  validation: AiValidation,
+): Question["validation"] => {
   const lengthy = LENGTH_TYPES.has(type);
   const minLength = lengthy ? validation.minLength : null;
   const maxLength = lengthy ? validation.maxLength : null;
@@ -160,7 +173,7 @@ const toQuestions = (items: AiQuestion[]): Question[] =>
       ? item.options.map((label) => ({ id: randomUUID(), label, value: "" }))
       : [],
     content: "",
-    validation: validationFor(item),
+    validation: validationFor(item.type, item.validation),
   }));
 
 /**
@@ -190,4 +203,43 @@ export const generateForm = async (prompt: string): Promise<GeneratedForm> => {
     description: parsed.data.description,
     questions: toQuestions(parsed.data.questions),
   };
+};
+
+const SUGGEST_SYSTEM_PROMPT = `You advise on validation rules for a single web form question. Return the bounds as JSON.
+
+Rules:
+- Set a bound only where a real limit exists. Null is the right answer whenever a limit would be arbitrary, and most questions need fewer bounds than you might reach for.
+- minLength and maxLength count characters and suit short_text, long_text, address, phone and password.
+- min and max are numeric and suit number.
+- Never set minLength above maxLength.
+- Judge from the question's wording. "Full name" is a couple of characters to a few dozen; "Tell us more" wants a generous ceiling and no floor; "Age" is bounded by what a human can be.`;
+
+/**
+ * Bounds for one question the author already wrote. Suggests, never saves —
+ * the client applies the result through the builder's normal edit path.
+ */
+export const suggestValidation = async ({
+  type,
+  label,
+  description,
+}: SuggestValidationBody): Promise<Question["validation"]> => {
+  const result = await generateJson({
+    system: SUGGEST_SYSTEM_PROMPT,
+    prompt: description
+      ? `Type: ${type}\nQuestion: ${label}\nDescription: ${description}`
+      : `Type: ${type}\nQuestion: ${label}`,
+    schema: VALIDATION_SCHEMA,
+  });
+
+  const parsed = aiValidation.safeParse(result);
+
+  if (!parsed.success) {
+    throw AppError.badGateway(
+      "The AI could not suggest validation for this question.",
+    );
+  }
+
+  // Same gate as generation: a bound this type does not enforce is dropped
+  // rather than written into a field where the editor cannot even show it.
+  return validationFor(type, parsed.data);
 };

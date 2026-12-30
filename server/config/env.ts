@@ -38,9 +38,6 @@ export const env = Object.freeze({
   port: numberFromEnv("PORT", 8000),
   nodeEnv: (process.env.NODE_ENV as NodeEnv) ?? "development",
   clientUrls,
-
-  // Number of proxies in front of this process, and 0 when nothing is. See the
-  // note in app.ts for why this is opt-in rather than always on.
   trustProxy: numberFromEnv("TRUST_PROXY", 0),
   databaseUrl: process.env.DATABASE_URL || "",
   jwtSecret: process.env.JWT_SECRET || "",
@@ -55,31 +52,12 @@ export const env = Object.freeze({
   // successor instead of tripping reuse detection. Covers the honest race
   // where two tabs refresh off the same cookie at once.
   refreshGraceSeconds: numberFromEnv("REFRESH_GRACE_SECONDS", 15),
-
-  //  This is how long a password reset link works. Anyone who has that link can change the password, and it sits in an email inbox where it could leak. So it expires quickly.
   resetTokenMinutes: numberFromEnv("RESET_TOKEN_MINUTES", 30),
-
-  // How often expired sessions and reset links are deleted. Hourly keeps the
-  // reset table near-empty, since those live 30 minutes; sessions linger up to
-  // a week either way, and an indexed delete over them costs almost nothing.
   sweepIntervalMinutes: numberFromEnv("SWEEP_INTERVAL_MINUTES", 60),
-
-  // True when the client is served from a different registrable domain than
-  // this API (say app.vercel.app calling api.onrender.com). Such a cookie is
-  // cross-site, so it only works as SameSite=None; Secure — which also means
-  // HTTPS, and means SameSite stops carrying any CSRF protection. Hosting both
-  // under one parent domain lets this stay false and is the better setup.
   cookieCrossSite: process.env.COOKIE_CROSS_SITE === "true",
 
-  // The shared demo account, whose credentials are printed on the login page.
-  // Anyone who signs in as it could otherwise change its password and lock out
-  // every other visitor until somebody edited the database by hand. Empty in
-  // environments that have no demo account, which disables the guard.
   demoEmail: process.env.DEMO_EMAIL?.trim().toLowerCase() || "",
 
-  // No key means no transport: development logs the link instead, production
-  // refuses. `from` must be an address on a domain verified with Resend —
-  // onboarding@resend.dev works but only delivers to the account's own owner.
   resend: {
     apiKey: process.env.RESEND_API_KEY || "",
     from: process.env.RESEND_FROM || "FormNest <onboarding@resend.dev>",
@@ -87,7 +65,7 @@ export const env = Object.freeze({
 
   gemini: {
     apiKey: process.env.GEMINI_API_KEY || "",
-    model: process.env.GEMINI_MODEL || "gemini-2.0-flash",
+    model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
   },
 });
 

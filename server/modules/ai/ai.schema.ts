@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { questionType } from "../form/form.schema.ts";
 
 /**
  * The types the model is allowed to pick from — a subset of `questionType`.
@@ -40,8 +41,14 @@ export const aiQuestionType = z.enum([
  * backtracking, and a subtly wrong one rejects valid answers behind the single
  * message "Please enter a valid value". The author can still write one by hand.
  */
-const aiValidation = z.object({
-  minLength: z.number().int().nonnegative().max(10_000).nullable().default(null),
+export const aiValidation = z.object({
+  minLength: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(10_000)
+    .nullable()
+    .default(null),
   maxLength: z.number().int().positive().max(10_000).nullable().default(null),
   min: z.number().nullable().default(null),
   max: z.number().nullable().default(null),
@@ -73,7 +80,15 @@ export const generateBody = z.object({
   prompt: z.string().trim().min(10).max(500),
 });
 
+export const suggestValidationBody = z.object({
+  type: questionType,
+  label: z.string().trim().min(1).max(300),
+  description: z.string().trim().max(1000).default(""),
+});
+
 export type AiQuestionType = z.infer<typeof aiQuestionType>;
 export type AiQuestion = z.infer<typeof aiQuestion>;
+export type AiValidation = z.infer<typeof aiValidation>;
 export type AiFormOutput = z.infer<typeof aiFormOutput>;
 export type GenerateBody = z.infer<typeof generateBody>;
+export type SuggestValidationBody = z.infer<typeof suggestValidationBody>;
