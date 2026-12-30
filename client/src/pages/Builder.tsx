@@ -33,11 +33,13 @@ import {
   BarChart3,
   FileQuestion,
 } from "lucide-react";
-import type {
-  FormContent,
-  FormDetail,
-  Question,
-  QuestionType,
+import {
+  DEFAULT_SETTINGS,
+  type Form,
+  type FormContent,
+  type FormDetail,
+  type Question,
+  type QuestionType,
 } from "../types/form";
 import type { GeneratedForm } from "../types/ai";
 import { formApi } from "../services/formApi";
@@ -60,6 +62,27 @@ import { isPaletteDrag } from "../components/builder/dragData";
 import { FormView } from "../components/public/FormView";
 
 type SaveState = "saved" | "saving" | "dirty";
+
+/**
+ * A form that exists only in the browser. `/builder/new` starts here and stays
+ * here until the first edit, so opening the builder and leaving writes nothing.
+ * An empty `id` is what "not created yet" looks like to the rest of the page.
+ */
+const blankDraft = (): FormDetail => ({
+  id: "",
+  title: "Untitled form",
+  description: "",
+  status: "draft",
+  slug: "",
+  isFavorite: false,
+  isArchived: false,
+  responseCount: 0,
+  views: 0,
+  updatedAt: new Date().toISOString(),
+  theme: "modern",
+  settings: DEFAULT_SETTINGS,
+  questions: [],
+});
 
 /** What the DragOverlay is currently following. */
 type ActiveDrag =
@@ -98,6 +121,8 @@ export default function Builder() {
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
 
   const formIdRef = useRef<string | null>(null);
+  // The one in-flight create, shared by any save that starts before it lands.
+  const createRef = useRef<Promise<Form> | null>(null);
   // Loading and publishing both replace `form`; without this the autosave
   // effect would immediately write the server's own response back to it.
   const skipSaveRef = useRef(true);
@@ -106,33 +131,29 @@ export default function Builder() {
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
   );
 
-  // ----- Load, or create when the route is /builder/new -----
+  // ----- Load, or start a local draft when the route is /builder/new -----
   useEffect(() => {
     let active = true;
-    skipSaveRef.current = true;
 
     async function init() {
       if (!id) return;
+      // The first save swaps the URL to the new id, which re-runs this effect.
+      // Without this it would refetch and `reset`, throwing away undo history
+      // and any keystroke made while the create was in flight.
+      if (formIdRef.current === id) return;
+
       setLoading(true);
       try {
         if (id === "new") {
-          const created = await formApi.create({
-            title: "Untitled form",
-            questions: [],
-          });
-          // After each await, checks active in case the user left.
-          if (!active) return;
-          const detail = await formApi.get(created.id);
-          if (!active) return;
-          formIdRef.current = detail.id;
-          // reset makes the loaded form the start of history
-          reset(detail);
-          // Replace so Back doesn't land here and create a second form.
-          void navigate(`/builder/${detail.id}`, { replace: true });
+          // No request: the form is created by the first edit, not by arriving.
+          skipSaveRef.current = true;
+          reset(blankDraft());
         } else {
           const loaded = await formApi.get(id);
           if (!active) return;
           formIdRef.current = loaded.id;
+          // reset makes the loaded form the start of history
+          skipSaveRef.current = true;
           reset(loaded);
         }
       } catch (err) {
@@ -152,10 +173,44 @@ export default function Builder() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  /**
+   * The first save creates the form, every one after updates it.
+   *
+   * `??=` on the in-flight promise is what keeps that honest: a create slower
+   * than the 800ms debounce would otherwise be started twice by two saves that
+   * both still see a null id, and leave two forms behind.
+   */
+  const persistDraft = useCallback(
+    async (payload: FormContent) => {
+      const existingId = formIdRef.current;
+      if (existingId) {
+        await formApi.saveDraft(existingId, payload);
+        return;
+      }
+
+      const mine = createRef.current === null;
+      createRef.current ??= formApi.create(payload);
+      const created = await createRef.current;
+
+      formIdRef.current = created.id;
+      // The id-bearing buttons read `form.id`, so the state needs it too.
+      replaceForm((prev) =>
+        prev ? { ...prev, id: created.id, slug: created.slug } : prev,
+      );
+      // Replace so Back doesn't land on /builder/new and start a second form.
+      void navigate(`/builder/${created.id}`, { replace: true });
+
+      // Piggybacked on someone else's create, so this payload is newer than
+      // what was sent and still has to be written.
+      if (!mine) await formApi.saveDraft(created.id, payload);
+    },
+    [navigate, replaceForm],
+  );
+
   // ----- Autosave: debounce the whole draft, not each keystroke -----
   const debouncedForm = useDebounce(form, 800);
   useEffect(() => {
-    if (!debouncedForm || !formIdRef.current) return;
+    if (!debouncedForm) return;
     if (skipSaveRef.current) {
       skipSaveRef.current = false;
       return;
@@ -170,14 +225,13 @@ export default function Builder() {
     };
 
     setSaveState("saving");
-    formApi
-      .saveDraft(formIdRef.current, payload)
+    persistDraft(payload)
       .then(() => setSaveState("saved"))
       .catch((err: unknown) => {
         setSaveState("dirty");
         toast.error(getErrorMessage(err));
       });
-  }, [debouncedForm]);
+  }, [debouncedForm, persistDraft]);
 
   const markDirty = useCallback(() => setSaveState("dirty"), []);
 
@@ -390,6 +444,8 @@ export default function Builder() {
     return <PageLoader label="Loading builder…" fullScreen />;
 
   const published = form.status === "published";
+  // Nothing addressed by id works until the first save has minted one.
+  const created = form.id !== "";
   const accent = resolveAccent(form.theme, form.settings.primaryColor);
 
   return (
@@ -441,6 +497,7 @@ export default function Builder() {
           <Button
             variant="ghost"
             size="icon"
+            disabled={!created}
             onClick={() => void navigate(`/forms/${form.id}/responses`)}
             aria-label="Responses"
             title="Responses"
@@ -450,6 +507,7 @@ export default function Builder() {
           <Button
             variant="ghost"
             size="icon"
+            disabled={!created}
             onClick={() => void navigate(`/forms/${form.id}/analytics`)}
             aria-label="Analytics"
             title="Analytics"
@@ -477,6 +535,8 @@ export default function Builder() {
             size="sm"
             variant={published ? "outline" : "primary"}
             loading={publishing}
+            disabled={!created}
+            title={created ? undefined : "Add something first"}
             onClick={() => void togglePublish()}
           >
             <Globe className="h-4 w-4" />
