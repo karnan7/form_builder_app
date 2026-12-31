@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, TriangleAlert } from "lucide-react";
 import type { FormDetail, FormSettings, FormTheme } from "../../types/form";
 import { ACCENT_COLORS, THEME_LIST, resolveAccent } from "../../lib/themes";
 import { Input, Textarea, Label } from "../ui/Input";
@@ -13,6 +13,7 @@ export type SettingsPanelProps = {
 /** Right-rail editor for form-level options: theme, accent and submit copy. */
 export function SettingsPanel({ form, onChange }: Readonly<SettingsPanelProps>) {
   const accent = resolveAccent(form.theme, form.settings.primaryColor);
+  const hasEmailQuestion = form.questions.some((q) => q.type === "email");
 
   const setSettings = (patch: Partial<FormSettings>) =>
     onChange({ settings: { ...form.settings, ...patch } });
@@ -106,9 +107,23 @@ export function SettingsPanel({ form, onChange }: Readonly<SettingsPanelProps>) 
         <Switch
           checked={form.settings.collectEmail}
           onChange={(v) => setSettings({ collectEmail: v })}
-          label="Collect email"
-          description="Ask respondents for an email before submitting"
+          label="Require respondent email"
+          description="Asked before submitting and attached to every response. Appears in the responses list and the CSV export."
         />
+
+        {/* An Email question and this toggle look the same to an author but are
+            not: one is an answer, the other identifies the response. Both on
+            means the respondent is asked twice on the same page. */}
+        {form.settings.collectEmail && hasEmailQuestion && (
+          <p className="mt-3 flex gap-2 rounded-lg bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300">
+            <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
+            <span>
+              This form already has an Email question, so respondents will be
+              asked twice. That question is stored as an answer; this one
+              identifies the response.
+            </span>
+          </p>
+        )}
       </div>
     </div>
   );
