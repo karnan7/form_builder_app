@@ -24,6 +24,7 @@ import { TemplatePreview } from "../components/forms/TemplatePreview";
 import { isStatic } from "../lib/fieldTypes";
 import { getErrorMessage } from "../lib/errors";
 import { cn } from "../lib/utils";
+import { FLAGS } from "../lib/flags";
 import type { FormTemplate, Question, TemplateFilter } from "../types/form";
 
 /** Keyed by `FormTemplate.id`; `FileText` covers anything unmapped. */
@@ -89,12 +90,14 @@ export default function Templates() {
             Premium, ready-to-use forms — pick one and make it yours in seconds.
           </p>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => void navigate("/builder/new?ai=1")}
-        >
-          <Sparkles className="h-4 w-4" /> Generate with AI
-        </Button>
+        {FLAGS.ai && (
+          <Button
+            variant="outline"
+            onClick={() => void navigate("/builder/new?ai=1")}
+          >
+            <Sparkles className="h-4 w-4" /> Generate with AI
+          </Button>
+        )}
       </div>
 
       {/* Category filter */}

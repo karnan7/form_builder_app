@@ -4,6 +4,7 @@ import { AlertCircle, FolderOpen, Plus, Search, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router";
 import type { Form, FormsListProps } from "../../types/form";
 import FormCard from "./FormCard";
+import { FLAGS } from "../../lib/flags";
 
 // Four columns past xl keeps each card narrow enough to stay portrait rather
 // than stretching into a letterbox on a wide screen.
@@ -37,18 +38,24 @@ function EmptyForms({ searching }: Readonly<{ searching: boolean }>) {
     <EmptyState
       icon={FolderOpen}
       title="No forms here yet"
-      description="Create your first form from scratch or let AI draft one for you."
+      description={
+        FLAGS.ai
+          ? "Create your first form from scratch or let AI draft one for you."
+          : "Create your first form from scratch."
+      }
       action={
         <div className="flex gap-2">
           <Button onClick={() => navigate("/builder/new")}>
             <Plus className="h-4 w-4" /> Blank form
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => navigate("/builder/new?ai=1")}
-          >
-            <Sparkles className="h-4 w-4" /> Use AI
-          </Button>
+          {FLAGS.ai && (
+            <Button
+              variant="outline"
+              onClick={() => navigate("/builder/new?ai=1")}
+            >
+              <Sparkles className="h-4 w-4" /> Use AI
+            </Button>
+          )}
         </div>
       }
     />

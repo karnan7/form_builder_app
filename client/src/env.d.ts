@@ -4,4 +4,6 @@
 interface ImportMetaEnv {
   /** "true" enables Insights; unset or anything else leaves it off. */
   readonly VITE_FEATURE_INSIGHTS?: string;
+  /** "false" disables the AI features; unset or anything else leaves them on. */
+  readonly VITE_FEATURE_AI?: string;
 }

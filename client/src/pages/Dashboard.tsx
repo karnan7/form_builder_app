@@ -19,6 +19,7 @@ import { StatCard } from "../components/ui/Card";
 import FormsBrowser from "../components/forms/FormsBrowser";
 import { EMPTY_STATS, type FormFilter, type FormStats } from "../types/form";
 import { formApi } from "../services/formApi";
+import { FLAGS } from "../lib/flags";
 
 const ACCENT = {
   gold: "#bfa23a",
@@ -93,14 +94,16 @@ const Dashboard = () => {
           description="Start from a blank canvas and design it your way."
           onClick={() => navigate("/builder/new")}
         />
-        <NavCard
-          icon={Sparkles}
-          accent={ACCENT.purple}
-          decor="b"
-          title="AI Generator"
-          description="Describe what you need — AI drafts the whole form."
-          onClick={() => navigate("/builder/new?ai=1")}
-        />
+        {FLAGS.ai && (
+          <NavCard
+            icon={Sparkles}
+            accent={ACCENT.purple}
+            decor="b"
+            title="AI Generator"
+            description="Describe what you need — AI drafts the whole form."
+            onClick={() => navigate("/builder/new?ai=1")}
+          />
+        )}
         <NavCard
           icon={LayoutTemplate}
           accent={ACCENT.gold}

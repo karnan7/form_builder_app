@@ -12,6 +12,7 @@ import { Button } from "../ui/Button";
 import { FIELD_DEFS, createOption, hasOptions } from "../../lib/fieldTypes";
 import { aiApi } from "../../services/aiApi";
 import { getErrorMessage } from "../../lib/errors";
+import { FLAGS } from "../../lib/flags";
 
 /** Types whose control has no text affordance, so a placeholder is meaningless. */
 const NO_PLACEHOLDER: Set<QuestionType> = new Set([
@@ -49,7 +50,8 @@ export function FieldSettings({
 
   // Only where the editor renders a bound input. Everywhere else the answer
   // would be all-nulls, or values the author could neither see nor change.
-  const suggestible = LENGTH_TYPES.has(field.type) || field.type === "number";
+  const suggestible =
+    FLAGS.ai && (LENGTH_TYPES.has(field.type) || field.type === "number");
 
   const suggestValidation = async () => {
     setSuggesting(true);

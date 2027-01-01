@@ -57,12 +57,16 @@ const STATIC_ACTIONS: StaticAction[] = [
     to: "/dashboard",
   },
   { id: "new", label: "Create blank form", icon: Plus, to: "/builder/new" },
-  {
-    id: "ai",
-    label: "Generate form with AI",
-    icon: Sparkles,
-    to: "/builder/new?ai=1",
-  },
+  ...(FLAGS.ai
+    ? [
+        {
+          id: "ai",
+          label: "Generate form with AI",
+          icon: Sparkles,
+          to: "/builder/new?ai=1",
+        },
+      ]
+    : []),
   ...(FLAGS.insights
     ? [
         {

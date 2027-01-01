@@ -49,6 +49,7 @@ import { createField, FIELD_DEFS } from "../lib/fieldTypes";
 import { resolveAccent } from "../lib/themes";
 import { getErrorMessage } from "../lib/errors";
 import { cn } from "../lib/utils";
+import { FLAGS } from "../lib/flags";
 import { Logo } from "../components/Logo";
 import { Button } from "../components/ui/Button";
 import { PageLoader, EmptyState } from "../components/ui/Feedback";
@@ -116,7 +117,9 @@ export default function Builder() {
   const [shareOpen, setShareOpen] = useState(false);
   // Read once at mount: /builder/new?ai=1 replaces the URL with /builder/:id as
   // soon as the blank form exists, and that replace drops the query string.
-  const [aiOpen, setAiOpen] = useState(() => searchParams.get("ai") === "1");
+  const [aiOpen, setAiOpen] = useState(
+    () => FLAGS.ai && searchParams.get("ai") === "1",
+  );
   const [publishing, setPublishing] = useState(false);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
 
@@ -697,11 +700,13 @@ export default function Builder() {
         form={form}
       />
 
-      <AiPromptModal
-        open={aiOpen}
-        onClose={closeAi}
-        onGenerated={applyGenerated}
-      />
+      {FLAGS.ai && (
+        <AiPromptModal
+          open={aiOpen}
+          onClose={closeAi}
+          onGenerated={applyGenerated}
+        />
+      )}
     </div>
   );
 }
