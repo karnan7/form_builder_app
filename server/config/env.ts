@@ -67,6 +67,12 @@ export const env = Object.freeze({
     apiKey: process.env.GEMINI_API_KEY || "",
     model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
   },
+
+  // Kill switch, not an opt-in: unset leaves AI on, so an existing deployment
+  // keeps working until someone sets FEATURE_AI=false deliberately.
+  features: {
+    ai: process.env.FEATURE_AI !== "false",
+  },
 });
 
 export const isProd = env.nodeEnv === "production";
