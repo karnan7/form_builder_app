@@ -15,6 +15,10 @@ publish = "dist"
   VITE_API_URL = "/api"
   VITE_FEATURE_INSIGHTS = "false"
 
+  # Kill switch, so it ships on: only "false" would hide the AI features. Set
+  # FEATURE_AI on Render too — this one needs a rebuild to take effect.
+  VITE_FEATURE_AI = "true"
+
 # Must come before the SPA fallback: the first matching rule wins, and /* would
 # otherwise swallow every API call and answer it with index.html.
 [[redirects]]
